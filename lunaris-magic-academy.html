@@ -860,106 +860,51 @@ function updateRoomLabel() {
   if (roomEl.textContent !== name) roomEl.textContent = name;
 }
 
-function drawMiniMap() {
+// Live top-down capture of the actual 3D academy, rendered into a small viewport.
+const minimapCamera = new THREE.OrthographicCamera(-WORLD_R, WORLD_R, WORLD_R, -WORLD_R, .1, 180);
+minimapCamera.up.set(0, 0, -1);
+minimapCamera.position.set(0, 100, 0);
+minimapCamera.lookAt(0, 0, 0);
+minimapCamera.updateProjectionMatrix();
+
+function renderMiniMap() {
   const canvas = $('mapCanvas');
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  const size = 116, center = size / 2, scale = 0.94;
-  const point = (x, z) => [center + x * scale, center + z * scale];
-  const polarPoint = (phi, r, t) => point(
-    Math.cos(phi) * r - Math.sin(phi) * t,
-    Math.sin(phi) * r + Math.cos(phi) * t
+  const size = 116;
+  const ratio = renderer.getPixelRatio();
+  const pixelSize = Math.round(size * ratio);
+
+  // Render only the minimap-sized viewport to avoid a second full-resolution frame.
+  renderer.setScissorTest(true);
+  renderer.setViewport(0, 0, size, size);
+  renderer.setScissor(0, 0, size, size);
+  renderer.render(scene, minimapCamera);
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(
+    renderer.domElement,
+    0, renderer.domElement.height - pixelSize, pixelSize, pixelSize,
+    0, 0, canvas.width, canvas.height
   );
 
-  ctx.setTransform(2, 0, 0, 2, 0, 0);
-  ctx.clearRect(0, 0, size, size);
-
-  // World boundary and outer circulation ring.
+  // Keep the player position legible over the live world view.
+  const center = canvas.width / 2;
+  const mapScale = center / WORLD_R;
+  const px = center + player.position.x * mapScale;
+  const py = center + player.position.z * mapScale;
   ctx.beginPath();
-  ctx.arc(center, center, WORLD_R * scale, 0, Math.PI * 2);
-  ctx.fillStyle = '#0b0a17';
-  ctx.fill();
-  ctx.strokeStyle = '#a98bce88';
-  ctx.lineWidth = 1;
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.arc(center, center, RR_OUT * scale, 0, Math.PI * 2);
-  ctx.arc(center, center, RR_IN * scale, 0, Math.PI * 2, true);
-  ctx.fillStyle = '#78628a55';
-  ctx.fill('evenodd');
-
-  // Eight radial corridors, matching the world-generation angles.
-  for (let k = 0; k < 8; k++) {
-    const phi = k * Math.PI / 4;
-    const a = polarPoint(phi, HALL_R, 0);
-    const b = polarPoint(phi, RIN, 0);
-    ctx.beginPath();
-    ctx.moveTo(...a);
-    ctx.lineTo(...b);
-    ctx.strokeStyle = '#8f7aa955';
-    ctx.lineWidth = 7.2 * scale;
-    ctx.lineCap = 'butt';
-    ctx.stroke();
-  }
-
-  // Eight room footprints: 14 m radial depth × 20 m width.
-  for (let k = 0; k < 8; k++) {
-    const phi = k * Math.PI / 4;
-    const corners = [
-      polarPoint(phi, RIN, -RW / 2),
-      polarPoint(phi, RIN + DEPTH, -RW / 2),
-      polarPoint(phi, RIN + DEPTH, RW / 2),
-      polarPoint(phi, RIN, RW / 2)
-    ];
-    ctx.beginPath();
-    corners.forEach((v, i) => i ? ctx.lineTo(...v) : ctx.moveTo(...v));
-    ctx.closePath();
-    ctx.fillStyle = '#49385f';
-    ctx.fill();
-    ctx.strokeStyle = '#c2a66c';
-    ctx.lineWidth = 1.15;
-    ctx.stroke();
-
-    const label = polarPoint(phi, RC, 0);
-    ctx.fillStyle = '#f3e5c3';
-    ctx.font = 'bold 8px system-ui';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(String(k + 1), label[0], label[1]);
-  }
-
-  // Central Council Hall.
-  ctx.beginPath();
-  ctx.arc(center, center, HALL_R * scale, 0, Math.PI * 2);
-  ctx.fillStyle = '#8d7048';
-  ctx.fill();
-  ctx.strokeStyle = '#f0d28a';
-  ctx.lineWidth = 1.4;
-  ctx.stroke();
-  ctx.fillStyle = '#fff0c8';
-  ctx.font = 'bold 8px system-ui';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('C', center, center);
-
-  // Player marker follows the exact world x/z coordinates.
-  const playerPoint = point(player.position.x, player.position.z);
-  ctx.beginPath();
-  ctx.arc(playerPoint[0], playerPoint[1], 4.2, 0, Math.PI * 2);
+  ctx.arc(px, py, Math.max(3, canvas.width * .025), 0, Math.PI * 2);
   ctx.fillStyle = '#72e7ff';
   ctx.fill();
+  ctx.lineWidth = 2;
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 1.3;
   ctx.stroke();
 
-  ctx.fillStyle = '#e8ddff';
-  ctx.font = 'bold 8px system-ui';
-  ctx.textAlign = 'center';
-  ctx.fillText('N', center, 8);
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, innerWidth, innerHeight);
 }
-drawMiniMap();
 
 const clock = new THREE.Clock();
 const camTarget = new THREE.Vector3(), off = new THREE.Vector3(), rayOrigin = new THREE.Vector3(), ray = new THREE.Raycaster();
@@ -969,6 +914,7 @@ let camAllowed = START_DIST;
 const held = c => keys[c] ? 1 : 0;
 const deadzone = v => Math.abs(v) < .12 ? 0 : v;
 
+let minimapElapsed = 0;
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), .04), t = clock.elapsedTime, p = player.position;
@@ -1035,7 +981,7 @@ function animate() {
     moon.position.copy(p).add(moonOffset);
     renderer.shadowMap.needsUpdate = true;
     updateRoomLabel();
-    drawMiniMap();
+    
   }
 
   if (!topView) {
@@ -1075,6 +1021,12 @@ function animate() {
   } else {
     topCam.position.set(topCx, 60, topCz);
     topCam.lookAt(topCx, 0, topCz);
+  }
+
+  minimapElapsed += dt;
+  if (minimapElapsed >= .12) {
+    renderMiniMap();
+    minimapElapsed = 0;
   }
 
   renderer.render(scene, topView ? topCam : camera);
