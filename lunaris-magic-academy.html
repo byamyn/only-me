@@ -870,7 +870,7 @@ function toggleMiniMap() {
   minimapEl.setAttribute('aria-expanded', String(minimapExpanded));
   minimapEl.setAttribute('aria-label', minimapExpanded ? 'إغلاق الخريطة الموسعة' : 'تكبير خريطة الأكاديمية وإظهار أسماء الأماكن');
 }
-minimapEl.addEventListener('click', toggleMiniMap);
+minimapEl.addEventListener('pointerup', e => { if (e.button !== 0) return; e.preventDefault(); toggleMiniMap(); });
 minimapEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleMiniMap(); } });
 
 const minimapCamera = new THREE.OrthographicCamera(-WORLD_R, WORLD_R, WORLD_R, -WORLD_R, .1, 180);
