@@ -17,7 +17,7 @@ canvas{display:block;width:100%;height:100%;outline:none}
 
 /* HUD */
 #hud{position:fixed;inset:0;pointer-events:none;color:#fff}
-#minimap{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;width:154px;height:154px;padding:5px;border:1px solid #c7a96b88;border-radius:15px;background:linear-gradient(145deg,#171229eF,#090817eF);box-shadow:0 5px 22px #0009,inset 0 0 18px #9b7ac522;backdrop-filter:blur(8px)}
+#minimap{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;width:116px;height:116px;padding:0;border:1px solid #c7a96b88;border-radius:50%;overflow:hidden;background:#090817;box-shadow:0 4px 16px #0009}
 #minimap canvas{width:100%;height:100%;display:block}
 #room{position:absolute;top:max(17px,env(safe-area-inset-top));right:14px;max-width:55vw;padding:8px 12px;border:1px solid #d5b76b66;border-radius:10px;background:#100d24bb;color:#f1dfad;font-size:12px;text-align:center}
 #hint{position:absolute;left:50%;top:max(62px,calc(env(safe-area-inset-top) + 48px));transform:translateX(-50%);padding:6px 10px;border-radius:20px;background:#100d24a8;color:#c8bbdf;font-size:11px;white-space:nowrap;transition:opacity 1s}
@@ -76,7 +76,7 @@ body.top #look{display:block;left:0;width:100%;height:100%}
 <body>
 <div id="loading"><div><b>LUNARIS</b><span>جارٍ تجهيز أكاديمية السحر…</span></div></div>
 <div id="hud">
-  <div id="minimap" role="img" aria-label="خريطة مصغرة للأكاديمية توضح القاعة المركزية والغرف الثماني وموقع اللاعب"><canvas id="mapCanvas" width="308" height="308"></canvas></div>
+  <div id="minimap" role="img" aria-label="خريطة مصغرة للأكاديمية توضح القاعة المركزية والغرف الثماني وموقع اللاعب"><canvas id="mapCanvas" width="232" height="232"></canvas></div>
   <div id="room">Council Hall</div>
   <div id="hint">استكشف الأكاديمية · الطابق الأرضي</div>
   <div id="help">
@@ -865,7 +865,7 @@ function drawMiniMap() {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  const size = 154, center = size / 2, scale = 1.12;
+  const size = 116, center = size / 2, scale = 0.94;
   const point = (x, z) => [center + x * scale, center + z * scale];
   const polarPoint = (phi, r, t) => point(
     Math.cos(phi) * r - Math.sin(phi) * t,
