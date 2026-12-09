@@ -1,0 +1,904 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#090817">
+<title>Lunaris — أكاديمية السحر</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090817;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;width:100%;height:100%;outline:none}
+
+/* Loading screen */
+#loading{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:radial-gradient(ellipse,#29204a,#090817 70%);color:#f4eaff;transition:opacity .5s}
+#loading div{text-align:center;padding:0 20px}
+#loading b{display:block;font-family:Georgia,serif;font-size:clamp(25px,6vw,42px);letter-spacing:3px;color:#e8d2ff}
+#loading span{display:block;margin-top:12px;color:#b9a8d9;font-size:13px}
+
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;color:#fff}
+#brand{position:absolute;top:max(14px,env(safe-area-inset-top));left:16px;padding:9px 13px;border:1px solid #a98bd855;border-radius:12px;background:#100d24bb;backdrop-filter:blur(8px);font:20px Georgia,serif;letter-spacing:2px;color:#e6d1ff;text-shadow:0 0 15px #b58aff}
+#room{position:absolute;top:max(17px,env(safe-area-inset-top));right:14px;max-width:55vw;padding:8px 12px;border:1px solid #d5b76b66;border-radius:10px;background:#100d24bb;color:#f1dfad;font-size:12px;text-align:center}
+#hint{position:absolute;left:50%;top:max(62px,calc(env(safe-area-inset-top) + 48px));transform:translateX(-50%);padding:6px 10px;border-radius:20px;background:#100d24a8;color:#c8bbdf;font-size:11px;white-space:nowrap;transition:opacity 1s}
+#help{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:7px 12px;border:1px solid #9f82c844;border-radius:20px;background:#100d24b9;color:#d7cce8;font-size:11px;white-space:nowrap}
+.only-touch{display:none}
+
+/* Buttons */
+.btn{pointer-events:auto;padding:9px 14px;border:1px solid #c8adf077;border-radius:20px;background:#15102bcc;color:#eee1ff;font-size:11px;font-family:inherit}
+#reset{position:absolute;right:14px;bottom:max(18px,env(safe-area-inset-bottom));padding:9px 12px}
+#view{position:absolute;right:14px;bottom:max(58px,calc(env(safe-area-inset-bottom) + 40px))}
+#zoom{position:absolute;left:16px;top:max(66px,calc(env(safe-area-inset-top) + 52px));display:none;gap:8px}
+
+/* Touch controls */
+#joystick{position:absolute;z-index:2;left:22px;bottom:max(28px,env(safe-area-inset-bottom));width:118px;height:118px;border-radius:50%;background:#bda8e51c;border:1px solid #d5c1ff66;pointer-events:auto;touch-action:none;display:none}
+#stick{position:absolute;left:34px;top:34px;width:48px;height:48px;border-radius:50%;background:linear-gradient(145deg,#e5d3ffcc,#8d6acbcc);border:1px solid #f0e4ff;box-shadow:0 0 20px #a77be977}
+#look{position:absolute;right:0;bottom:0;width:52%;height:55%;pointer-events:auto;touch-action:none;display:none}
+
+/* Plan (top) view */
+body.top #zoom{display:flex}
+body.top #look{display:block;left:0;width:100%;height:100%}
+
+@media (pointer:coarse){
+  #joystick,#look{display:block}
+  .only-desktop{display:none}
+  .only-touch{display:inline}
+  #hint{top:max(58px,calc(env(safe-area-inset-top) + 48px))}
+  #help{left:auto;right:14px;bottom:112px;transform:none;max-width:48vw;white-space:normal;text-align:center}
+}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script>
+// Shown only if the 3D engine fails to load.
+(function () {
+  const msg = t => { const s = document.querySelector('#loading span'); if (s && !window.__ok) s.textContent = t; };
+  addEventListener('error', e => msg('حدث خطأ أثناء التحميل: ' + (e.message || '')));
+  setTimeout(() => msg('تعذّر تحميل المحرك ثلاثي الأبعاد. تحقق من الاتصال بالإنترنت ثم أعد المحاولة.'), 9000);
+})();
+</script>
+</head>
+<body>
+<div id="loading"><div><b>LUNARIS</b><span>جارٍ تجهيز أكاديمية السحر…</span></div></div>
+<div id="hud">
+  <div id="brand">LUNARIS</div>
+  <div id="room">البهو المركزي</div>
+  <div id="hint">استكشف الأكاديمية · الطابق الأرضي</div>
+  <div id="help">
+    <span class="only-desktop">WASD للحركة · Shift للركض · V للمنظور العلوي · اسحب بالفأرة أو انقر للتحكم بالكاميرا · Q/E تدوير · R/F إمالة · Z/C تقريب · العجلة للتقريب · Esc لتحرير المؤشر</span>
+    <span class="only-touch">العصا للحركة · اسحب على اليمين لتدوير الكاميرا · إصبعان للتقريب</span>
+  </div>
+  <div id="joystick"><div id="stick"></div></div>
+  <div id="look"></div>
+  <button id="reset" class="btn">إعادة ضبط الكاميرا</button>
+  <button id="view" class="btn">منظور علوي</button>
+  <div id="zoom">
+    <button id="zin" class="btn" aria-label="تقريب">+</button>
+    <button id="zout" class="btn" aria-label="تبعيد">−</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+const $ = id => document.getElementById(id);
+const coarse = matchMedia('(pointer:coarse)').matches;
+const pixelRatio = () => Math.min(devicePixelRatio, coarse ? 1.25 : 1.75);
+
+// ───────── Renderer / scene / lights ─────────
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: !coarse && devicePixelRatio < 2, powerPreference: 'high-performance' });
+} catch (e) {
+  $('loading').querySelector('span').textContent = 'المتصفح أو الجهاز لا يدعم WebGL.';
+  throw e;
+}
+renderer.setPixelRatio(pixelRatio());
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = coarse ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false; // the level is static: re-render shadows only when the player moves
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.4;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0c0806);
+const FOG_DENSITY = .018, FOV = 58, FOV_RUN = 64;
+scene.fog = new THREE.FogExp2(0x120b06, FOG_DENSITY);
+const camera = new THREE.PerspectiveCamera(FOV, innerWidth / innerHeight, .1, 120);
+camera.position.set(-7, 5, 0);
+const topCam = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 150); // plan view
+topCam.up.set(0, 0, -1);                                             // north (-Z) is up on screen
+
+scene.add(new THREE.HemisphereLight(0x9c7a58, 0x1a110a, 2.4)); // dim warm fill
+
+// Dim moon light: its shadow frustum follows the player (sharper shadows, same cost).
+const moon = new THREE.DirectionalLight(0xffc890, .6);
+const moonOffset = new THREE.Vector3(-12, 22, 10);
+moon.castShadow = true;
+moon.shadow.mapSize.set(coarse ? 1024 : 1536, coarse ? 1024 : 1536);
+Object.assign(moon.shadow.camera, { left: -20, right: 20, top: 18, bottom: -18, near: 1, far: 60 });
+moon.shadow.camera.updateProjectionMatrix();
+moon.shadow.bias = -0.0004; moon.shadow.normalBias = 0.04;
+scene.add(moon, moon.target);
+
+// A single point light (hall) — extra point lights multiply fragment cost on every surface.
+const warm = new THREE.PointLight(0xffa04a, 150, 44);
+warm.position.set(0, 6, 0);
+// Candle glow that travels with the player: every corridor feels lit by nearby sconces for the cost of one light.
+const candleGlow = new THREE.PointLight(0xffaa55, 42, 19, 1.6);
+scene.add(warm, candleGlow);
+
+// ───────── Materials ─────────
+const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, ...o });
+const mats = {
+  wall: M(0xb8af9e, { roughness: .9 }),
+  dark: M(0x211a32, { roughness: .8 }),
+  gold: M(0xe7bd68, { metalness: .6, roughness: .32 }),
+  iron: M(0x2b2a2a, { metalness: .5, roughness: .6 }),
+};
+
+// ───────── Procedural canvas textures ─────────
+// Seeded RNG (Park–Miller) so every texture looks identical on each load.
+const seededRandom = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+function makeCanvas(w, h = w) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  return [c, c.getContext('2d')];
+}
+function canvasTexture(canvas, { repeat = null, aniso = 1 } = {}) {
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); }
+  t.anisotropy = Math.min(aniso, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// ───────── Static geometry batching ─────────
+// Every static piece is queued, then merged into one mesh per material/shadow setting
+// (hundreds of draw calls → about ten).
+const batches = new Map();
+const colliders = [], occluders = [], ceilings = []; // ceilings are hidden in the plan view
+
+// Pieces are grouped per material AND per 45° wedge (hall = its own group), so the camera can cull
+// whole wedges that are off-screen instead of always drawing one giant mesh per material.
+const chunkOf = (x, z) => Math.hypot(x, z) < 17 ? 'h' : Math.floor((Math.atan2(z, x) + Math.PI) / (Math.PI / 4) + .5) % 8;
+function add(geo, x, y, z, mat, cast = true, ang = 0) {
+  if (ang) geo.rotateY(ang);
+  geo.translate(x, y, z);
+  const key = mat.uuid + cast + chunkOf(x, z);
+  if (!batches.has(key)) batches.set(key, { mat, cast, geos: [] });
+  batches.get(key).geos.push(geo);
+}
+const box = (x, y, z, w, h, d, mat, cast, ang) => add(new THREE.BoxGeometry(w, h, d), x, y, z, mat, cast, ang);
+const cyl = (x, y, z, rTop, rBot, h, mat, seg = 12) => add(new THREE.CylinderGeometry(rTop, rBot, h, seg), x, y, z, mat);
+// Oriented-box collider (ang = same rotateY angle as the mesh)
+const col = (x, z, w, d, ang = 0) => colliders.push({ x, z, hw: w / 2, hd: d / 2, cos: Math.cos(ang), sin: Math.sin(ang), r2: (w * w + d * d) / 4 + 1.6 });
+
+function merge(geos) {
+  let vc = 0, ic = 0;
+  for (const g of geos) { vc += g.attributes.position.count; ic += g.index ? g.index.count : g.attributes.position.count; }
+  const pos = new Float32Array(vc * 3), nor = new Float32Array(vc * 3), uv = new Float32Array(vc * 2), idx = new Uint32Array(ic);
+  let v = 0, i = 0;
+  for (const g of geos) {
+    pos.set(g.attributes.position.array, v * 3);
+    nor.set(g.attributes.normal.array, v * 3);
+    uv.set(g.attributes.uv.array, v * 2);
+    const n = g.index ? g.index.count : g.attributes.position.count;
+    for (let k = 0; k < n; k++) idx[i + k] = (g.index ? g.index.array[k] : k) + v;
+    v += g.attributes.position.count; i += n;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  out.setIndex(new THREE.BufferAttribute(idx, 1));
+  return out;
+}
+// World-space UVs (2.5 m per texture tile) so long walls get evenly sized stone instead of one stretched image.
+function worldUV(g) {
+  const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), nx = n.getX(i), ny = n.getY(i), nz = n.getZ(i);
+    if (Math.abs(ny) > .7) uv.setXY(i, x / 2.5, z / 2.5);
+    else uv.setXY(i, (-nz * x + nx * z) / 2.5, y / 2.5);
+  }
+}
+function flushBatches() {
+  for (const b of batches.values()) {
+    const ceiling = b.mat === mats.vault || b.mat === mats.rib;
+    if (b.mat === mats.wall || b.mat === mats.vault) b.geos.forEach(worldUV);
+    const m = new THREE.Mesh(merge(b.geos), b.mat);
+    m.castShadow = b.cast;
+    m.receiveShadow = true;
+    m.matrixAutoUpdate = false;
+    scene.add(m);
+    if (b.mat === mats.wall || ceiling) occluders.push(m); // camera collision
+    if (ceiling) ceilings.push(m);
+    b.geos.forEach(g => g.dispose());
+  }
+  batches.clear();
+  scene.updateMatrixWorld(true);
+}
+
+// ───────── World ─────────
+// Helpers: box/cyl(...) queue static geometry, col(x, z, w, d) adds a collider,
+// rb(phi, r, t, ar, at, h, mat) places spoke-aligned boxes (polar coordinates).
+// Walls (mats.wall) are also used for camera collision.
+// Floor: weathered flagstone, one seamless 4 m tile repeated over the whole level.
+const FLOOR_W = 124, FLOOR_D = 124, TILE_M = 4;
+
+function makeFloorTexture(size) {
+  // Weathered flagstones: one seamless 4 m tile = 2×2 slabs of 2 m, matching the wall/dais stone.
+  const T = 512, [c, g] = makeCanvas(size), rnd = seededRandom(23);
+  g.scale(size / T, size / T);
+  const wrap = draw => { for (const ox of [-T, 0, T]) for (const oy of [-T, 0, T]) { g.save(); g.translate(ox, oy); draw(); g.restore(); } };
+
+  const tones = ['#4f4337', '#56493c', '#4a3f34', '#5b4d3f'];
+  const H = T / 2;
+  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {          // slabs, each slightly different
+    g.fillStyle = tones[(rnd() * tones.length) | 0]; g.fillRect(i * H, j * H, H, H);
+  }
+  for (let i = 0; i < 46; i++) {                                         // moss + dark stains (wrapped = seamless)
+    const x = rnd() * T, y = rnd() * T, r = 26 + rnd() * 60, moss = rnd() > .55;
+    wrap(() => {
+      const gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, moss ? 'rgba(40,28,18,.22)' : 'rgba(24,26,22,.20)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+    });
+  }
+  g.lineCap = 'round'; g.strokeStyle = 'rgba(20,22,19,.5)'; g.lineWidth = 1.1;     // hairline cracks
+  for (let i = 0; i < 9; i++) {
+    let x = rnd() * T, y = rnd() * T; const pts = [[x, y]];
+    for (let k = 0; k < 5; k++) pts.push([x += (rnd() - .5) * 70, y += (rnd() - .5) * 70]);
+    wrap(() => { g.beginPath(); pts.forEach(([px, py], n) => n ? g.lineTo(px, py) : g.moveTo(px, py)); g.stroke(); });
+  }
+  for (let i = 0; i < 3500; i++) {                                       // grain
+    g.fillStyle = rnd() > .5 ? 'rgba(255,255,240,.05)' : 'rgba(0,0,0,.08)';
+    g.fillRect(rnd() * T, rnd() * T, 1.4, 1.4);
+  }
+  g.strokeStyle = 'rgba(14,16,13,.8)'; g.lineWidth = 3;                  // joints (half-width at edges: tiles meet seamlessly)
+  g.strokeRect(0, 0, T, T);
+  g.beginPath(); g.moveTo(H, 0); g.lineTo(H, T); g.moveTo(0, H); g.lineTo(T, H); g.stroke();
+  g.strokeStyle = 'rgba(255,255,235,.07)'; g.lineWidth = 1.2;            // light bevel on the joints
+  g.beginPath(); g.moveTo(H + 2, 0); g.lineTo(H + 2, T); g.moveTo(0, H + 2); g.lineTo(T, H + 2); g.stroke();
+
+  return canvasTexture(c, { repeat: [1, 1], aniso: 8 }); // UVs are world-space (x / TILE_M, z / TILE_M)
+}
+
+// ───────── Radial layout: round central hall, 8 spokes, 8 rooms, outer ring corridor ─────────
+//  Hall (r = 14 m, 7.5 m walls) → 8 lancet doors every 45° → radial corridors (≈ 7.2 m wide)
+//  → a 14 × 20 m room at the end of each, neighbouring rooms linked by a 6 m ring corridor.
+//  Everything is placed in polar coordinates: phi = spoke angle, r = distance from centre, t = sideways offset.
+const HALL_R = 14, HALL_H = 7.5;
+const DOOR_SPRING = 1.8, DOOR_RISE = 4.8;                     // every arch peaks at DOOR_SPRING + DOOR_RISE (6.6 m)
+const HALF = HALL_R * Math.sin(Math.PI / 12), WC = HALF * 2;  // corridor half / full width
+const RIN = 40, DEPTH = 14, RW = 20, RC = RIN + DEPTH / 2;     // room: inner radius, depth, width, centre radius
+const RR_IN = 44, RR_OUT = 50;                                // ring corridor radii
+const WALL_H = HALL_H, WALL_T = 1.2;                          // wall thickness ≈ pillar shaft
+const WALL_OFF = (WALL_T - .4) / 2;                           // walls grow outward so clear widths stay the same
+const WORLD_R = 60, PLAYER_R = .38;                           // movement boundary, player collision radius
+const ROOMS = ['فصل تعليم السحر', 'مختبر الجرعات', 'المكتبة السحرية', 'قاعة التدريب', 'غرفة الآثار السحرية', 'العيادة', 'مكتب المدير', 'غرفة التعاويذ'];
+const polar = (phi, r, t) => [Math.cos(phi) * r - Math.sin(phi) * t, Math.sin(phi) * r + Math.cos(phi) * t];
+const floorGeos = [];
+
+// Box aligned to a spoke: ar = radial size, at = sideways size, h = height, y0 = bottom.
+function rb(phi, r, t, ar, at, h, mat, y0 = 0, solid = true) {
+  const [x, z] = polar(phi, r, t);
+  box(x, y0 + h / 2, z, ar, h, at, mat, true, -phi);
+  if (solid) col(x, z, ar, at, -phi);
+}
+function floorPiece(geo, phi, r, t) {
+  geo.rotateX(-Math.PI / 2).rotateY(-phi);
+  const [x, z] = polar(phi, r, t);
+  geo.translate(x, 0, z);
+  floorGeos.push(geo);
+}
+function buildFloor() {
+  mats.floor = M(0xffffff, { map: makeFloorTexture(coarse ? 512 : 1024), roughness: .82, metalness: 0 }); // matte weathered stone
+  for (const g of floorGeos) { // world-space UVs → the pattern continues unbroken through hall, corridors and rooms
+    const p = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / TILE_M, p.getZ(i) / TILE_M);
+  }
+  const m = new THREE.Mesh(merge(floorGeos), mats.floor);
+  m.receiveShadow = true; m.matrixAutoUpdate = false;
+  scene.add(m);
+}
+
+// ───────── Grand hall: weathered stone dais (3 steps), glowing rune circle ─────────
+const DAIS = [[12, .22], [10.8, .44], [9.6, .66]];   // [outer radius, height] of each step
+const DAIS_TOP = .66, DAIS_R = 9.6;
+const heightAt = (x, z) => { const r = Math.hypot(x, z); for (let i = DAIS.length - 1; i >= 0; i--) if (r <= DAIS[i][0]) return DAIS[i][1]; return 0; };
+
+function makeStoneTexture(base = '#6e5c47', rep = 4) {
+  const S = 256, [c, g] = makeCanvas(S), rnd = seededRandom(11);
+  g.fillStyle = base; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 70; i++) {                              // mossy / dark blotches
+    const x = rnd() * S, y = rnd() * S, r = 14 + rnd() * 40, moss = rnd() > .5;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, moss ? 'rgba(40,28,18,.25)' : 'rgba(30,32,28,.2)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  g.strokeStyle = 'rgba(25,27,24,.45)'; g.lineWidth = 1.2;       // cracks + block joints
+  for (let i = 0; i < 6; i++) { g.beginPath(); let x = rnd() * S, y = rnd() * S; g.moveTo(x, y); for (let k = 0; k < 5; k++) g.lineTo(x += (rnd() - .5) * 50, y += (rnd() - .5) * 50); g.stroke(); }
+  g.strokeStyle = 'rgba(20,22,20,.55)'; g.lineWidth = 2; g.strokeRect(0, 0, S, S);
+  for (let i = 0; i < 1800; i++) { g.fillStyle = rnd() > .5 ? 'rgba(255,255,240,.05)' : 'rgba(0,0,0,.07)'; g.fillRect(rnd() * S, rnd() * S, 1.5, 1.5); }
+  return canvasTexture(c, { repeat: [rep, 1], aniso: 4 });
+}
+
+// Walls: large dressed blocks laid in courses (one tile = 2.5 m, 4 courses), dark mortar, seamless.
+function makeAshlarTexture() {
+  const S = 256, rows = 4, rh = S / rows, [c, g] = makeCanvas(S), rnd = seededRandom(17);
+  const tones = ['#8a7158', '#7d654d', '#93785c', '#6f5a45', '#846b52'];
+  g.fillStyle = '#231a13'; g.fillRect(0, 0, S, S);                       // mortar
+  for (let r = 0; r < rows; r++) {
+    const w = [1 + rnd(), 1 + rnd(), 1 + rnd()], sum = w[0] + w[1] + w[2];
+    let x = (r % 2) * S / 6;
+    for (const wi of w) {
+      const bw = wi / sum * S, y = r * rh;
+      g.fillStyle = tones[(rnd() * tones.length) | 0];
+      for (const ox of [-S, 0]) {                                         // wrap → seamless
+        g.fillRect(x + ox + 2, y + 2, bw - 4, rh - 4);
+        g.fillStyle = 'rgba(255,225,180,.10)'; g.fillRect(x + ox + 2, y + 2, bw - 4, 3);       // lit top edge
+        g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x + ox + 2, y + rh - 5, bw - 4, 3);         // shadowed bottom edge
+        g.fillStyle = tones[0];
+      }
+      x += bw;
+    }
+  }
+  for (let i = 0; i < 40; i++) {                                          // soot / wear
+    const x = rnd() * S, y = rnd() * S, r = 10 + rnd() * 30, gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(20,12,6,.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 2500; i++) { g.fillStyle = rnd() > .5 ? 'rgba(255,240,210,.06)' : 'rgba(0,0,0,.09)'; g.fillRect(rnd() * S, rnd() * S, 1.5, 1.5); }
+  return canvasTexture(c, { repeat: [1, 1], aniso: 4 });
+}
+
+// Top of the dais: slab ring + dark inner disc (colour map) and glowing runes (emissive map), drawn in metres (~53 px/m on desktop).
+function makeDaisTextures() {
+  const S = coarse ? 512 : 1024, k = S / 2 / DAIS_R, mk = () => { const [c, g] = makeCanvas(S); g.translate(S / 2, S / 2); g.scale(k, k); return [c, g]; };
+  const [cb, b] = mk(), [cg, g] = mk();
+  const rnd = seededRandom(5);
+  b.fillStyle = '#5a4a3a'; b.beginPath(); b.arc(0, 0, DAIS_R, 0, Math.PI * 2); b.fill();
+  for (let i = 0; i < 120; i++) {                                // weathering
+    const a = rnd() * 6.283, d = Math.sqrt(rnd()) * DAIS_R, x = Math.cos(a) * d, y = Math.sin(a) * d, r = .4 + rnd() * 1.1, moss = rnd() > .55;
+    const gr = b.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, moss ? 'rgba(40,28,18,.22)' : 'rgba(25,27,24,.2)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    b.fillStyle = gr; b.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  b.fillStyle = '#3a2f25'; b.beginPath(); b.arc(0, 0, 6, 0, Math.PI * 2); b.fill();   // dark inner disc
+  b.strokeStyle = 'rgba(15,17,14,.75)'; b.lineWidth = .06;
+  for (const r of [6, 7.8, 9.58]) { b.beginPath(); b.arc(0, 0, r, 0, Math.PI * 2); b.stroke(); }
+  for (const [r0, r1, n, off] of [[7.8, 9.6, 24, 0], [6, 7.8, 16, .5]]) for (let i = 0; i < n; i++) {
+    const a = (i + off) * Math.PI * 2 / n; b.beginPath(); b.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); b.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); b.stroke();
+  }
+  b.strokeStyle = 'rgba(190,160,90,.55)'; b.lineWidth = .05; b.beginPath(); b.arc(0, 0, 5.9, 0, Math.PI * 2); b.stroke();
+
+  g.fillStyle = '#000'; g.fillRect(-DAIS_R, -DAIS_R, DAIS_R * 2, DAIS_R * 2);
+  g.strokeStyle = '#d6f26c'; g.shadowColor = '#7dffa0'; g.shadowBlur = 14; g.lineCap = 'round'; g.lineJoin = 'round';
+  const ring = (r, w) => { g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke(); };
+  const tri = (r, rot, w) => { g.lineWidth = w; g.beginPath(); for (let i = 0; i <= 3; i++) { const a = rot + i * Math.PI * 2 / 3; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } g.stroke(); };
+  ring(5.5, .1); ring(5.1, .04); ring(3.3, .07); ring(.35, .09);
+  tri(4.9, -Math.PI / 2, .1); tri(2.4, Math.PI / 2, .07);
+  g.lineWidth = .05;
+  for (let i = 0; i < 36; i++) {                                 // rune ticks between the two outer rings
+    const a = i * Math.PI / 18, c = Math.cos(a), s2 = Math.sin(a), l = .12 + (i * 7 % 5) * .05;
+    g.beginPath(); g.moveTo(c * 5.15, s2 * 5.15); g.lineTo(c * 5.45, s2 * 5.45); g.stroke();
+    g.beginPath(); g.moveTo(c * 5.3 - s2 * l, s2 * 5.3 + c * l); g.lineTo(c * 5.3 + s2 * l, s2 * 5.3 - c * l); g.stroke();
+  }
+  return [canvasTexture(cb, { aniso: 8 }), canvasTexture(cg, { aniso: 8 })];
+}
+
+// Pillar: square plinth, tapered shaft with iron bands, square capital + slab.
+function pillar(x, z, y0, h, r) {
+  const w = r * 2.5;
+  box(x, y0 + .25, z, w, .5, w, mats.stone);
+  cyl(x, y0 + .5 + (h - 1.35) / 2, z, r * .88, r, h - 1.35, mats.stone, 12);
+  for (const f of [.16, .58]) cyl(x, y0 + .5 + (h - 1.35) * f, z, r * 1.06, r * 1.06, .16, mats.iron, 12);
+  box(x, y0 + h - .75, z, w * .92, .5, w * .92, mats.stone);
+  box(x, y0 + h - .25, z, w * 1.35, .5, w * 1.35, mats.stone);
+  col(x, z, r * 2.2, r * 2.2);
+}
+
+function buildDais() {
+  for (const [r, h] of DAIS) cyl(0, h / 2, 0, r, r, h, mats.stone, 48);
+  const [base, glow] = makeDaisTextures();
+  mats.rune = M(0xffffff, { map: base, emissive: 0xffffff, emissiveMap: glow, emissiveIntensity: 1.5, roughness: .85 });
+  const top = new THREE.Mesh(new THREE.CircleGeometry(DAIS_R, 64).rotateX(-Math.PI / 2), mats.rune);
+  top.position.y = DAIS_TOP + .008; top.receiveShadow = true; top.updateMatrix(); top.matrixAutoUpdate = false; scene.add(top);
+}
+
+// ───────── Doors: round-arched stone doorway with a protruding voussoir frame and candle sconces ─────────
+// Local axes: x = through the wall, y = up, z = across the opening. Every arch peaks at DOOR_SPRING + DOOR_RISE.
+const doorCache = new Map();
+function doorParts(hw) {
+  const key = hw.toFixed(2);
+  if (doorCache.has(key)) return doorCache.get(key);
+  const hs = DOOR_SPRING + DOOR_RISE - hw, ow = hw + .7, fo = hw + .45;   // spring height, panel / frame outer half-width
+  const panel = new THREE.Shape();                                         // wall above the opening, arch cut out
+  panel.moveTo(-ow, hs); panel.lineTo(-hw, hs);
+  panel.absarc(0, hs, hw, Math.PI, 0, true);
+  panel.lineTo(ow, hs); panel.lineTo(ow, HALL_H); panel.lineTo(-ow, HALL_H); panel.closePath();
+  const frame = new THREE.Shape();                                         // jambs + arch ring of dressed stone
+  frame.moveTo(-fo, 0); frame.lineTo(-fo, hs);
+  frame.absarc(0, hs, fo, Math.PI, 0, true);
+  frame.lineTo(fo, 0); frame.lineTo(hw, 0); frame.lineTo(hw, hs);
+  frame.absarc(0, hs, hw, 0, Math.PI, false);
+  frame.lineTo(-hw, 0); frame.closePath();
+  const ex = sh => new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false, curveSegments: 20 });
+  const parts = { panel: ex(panel), frame: ex(frame) };
+  doorCache.set(key, parts);
+  return parts;
+}
+// Wall sconce, bracket pointing +x out of the wall face: [geometry, material key].
+const SCONCE = [
+  [new THREE.BoxGeometry(.06, .32, .14).translate(.03, 0, 0), 'iron'],        // wall plate
+  [new THREE.BoxGeometry(.34, .04, .04).translate(.2, 0, 0), 'iron'],         // arm
+  [new THREE.CylinderGeometry(.1, .06, .06, 8).translate(.36, .04, 0), 'iron'], // drip cup
+  [new THREE.CylinderGeometry(.035, .035, .24, 8).translate(.36, .19, 0), 'wax'],
+  [new THREE.ConeGeometry(.035, .12, 6).translate(.36, .37, 0), 'flame'],
+];
+function slab(shape, depth) {                // extruded shape → centred on the wall, extrusion along the through-wall axis
+  const g = shape.clone(); g.scale(1, 1, depth); g.translate(0, 0, -depth / 2); g.rotateY(Math.PI / 2);
+  return g;
+}
+// Place a doorway: (phi, r, t) = centre of the wall opening in spoke polar coordinates; rot = extra Y-rotation.
+function doorway(phi, r, t, rot, hw, depth, withSconces = true) {
+  const { panel, frame } = doorParts(hw), [x, z] = polar(phi, r, t), ang = -phi + rot;
+  add(slab(panel, depth), x, 0, z, mats.wall, true, ang);
+  add(slab(frame, depth + .3), x, 0, z, mats.stone, true, ang);
+  if (withSconces) for (const sx of [-1, 1]) sconce(x, z, ang, sx * (depth / 2 + .15), sx * (hw + 1.1), sx < 0); // one per face, on opposite sides
+}
+// Queue one sconce at world (x, z), rotated by ang; (lx, lz) = offset in that rotated frame, flip = face the other way.
+function sconce(x, z, ang, lx = 0, lz = 0, flip = false) {
+  for (const [geo, m] of SCONCE) add(geo.clone().rotateY(flip ? Math.PI : 0).translate(lx, 3.3, lz), x, 0, z, mats[m], false, ang);
+}
+
+function buildHall() {
+  floorPiece(new THREE.CircleGeometry(HALL_R + .3, 72), 0, 0, 0);
+  const SEG = 48, segLen = 2 * HALL_R * Math.sin(Math.PI / SEG) + .11, q = Math.PI / 4;
+  for (let i = 0; i < SEG; i++) {                                   // curved wall, left open at the 8 doors
+    const th = (i + .5) * 2 * Math.PI / SEG;
+    if (Math.abs(th - Math.round(th / q) * q) < Math.PI / 12) continue;
+    rb(th, HALL_R + WALL_OFF, 0, WALL_T, segLen, HALL_H, mats.wall);
+    rb(th, HALL_R + WALL_OFF, 0, WALL_T + .25, segLen, .14, mats.gold, HALL_H - .1, false); // gold cornice
+  }
+  const rdIn = Math.sqrt((HALL_R - .2) ** 2 - HALF * HALF), rdOut = Math.sqrt((HALL_R - .2 + WALL_T) ** 2 - HALF * HALF);
+  for (let k = 0; k < 8; k++) {
+    const phi = k * q;
+    doorway(phi, (rdIn + rdOut) / 2, 0, 0, HALF - .2, rdOut - rdIn + .2, false); // hall wall: no candles
+    const [x, z] = polar(phi + q / 2, HALL_R - 1.1, 0);            // stone pillar between doors
+    pillar(x, z, 0, HALL_H, .6);
+  }
+  buildDais();
+}
+
+function buildSpoke(k) {
+  const phi = k * Math.PI / 4, r0 = HALL_R * Math.cos(Math.PI / 12) - .2, len = RIN - r0, tw = RW / 2;
+  // corridor from the hall to the room
+  floorPiece(new THREE.PlaneGeometry(len + .6, WC + .8), phi, r0 + len / 2, 0);
+  for (const s of [-1, 1]) rb(phi, r0 + len / 2, s * (HALF + WALL_OFF), len, WALL_T, WALL_H, mats.wall);
+  // room: floor, back wall, door from the corridor
+  floorPiece(new THREE.PlaneGeometry(DEPTH + .6, RW + .6), phi, RC, 0);
+  rb(phi, RIN + DEPTH + WALL_OFF, 0, WALL_T, RW + 2 * WALL_OFF + WALL_T, WALL_H, mats.wall);
+  doorway(phi, RIN - WALL_OFF, 0, 0, HALF - .2, WALL_T);
+  // side walls (each with a doorway onto the ring corridor) + front wall beside the corridor door
+  const ra = Math.sqrt(RR_IN * RR_IN - tw * tw), rr = Math.sqrt(RR_OUT * RR_OUT - tw * tw);
+  const a0 = RIN - WALL_OFF - WALL_T / 2, a1 = RIN + DEPTH + WALL_OFF + WALL_T / 2;
+  const l0 = HALF - .2, l1 = tw + WALL_OFF + WALL_T / 2;
+  for (const s of [-1, 1]) {
+    const tc = s * (tw + WALL_OFF);
+    rb(phi, (a0 + ra) / 2, tc, ra - a0, WALL_T, WALL_H, mats.wall);
+    rb(phi, (rr + a1) / 2, tc, a1 - rr, WALL_T, WALL_H, mats.wall);
+    doorway(phi, (ra + rr) / 2, tc, -Math.PI / 2, (rr - ra) / 2, WALL_T);
+    rb(phi, RIN - WALL_OFF, s * (l0 + l1) / 2, WALL_T, l1 - l0, WALL_H, mats.wall);
+  }
+}
+
+function buildRing() {
+  const q = Math.PI / 4, tw = RW / 2;
+  floorPiece(new THREE.RingGeometry(RR_IN - .3, RR_OUT + .3, 192), 0, 0, 0);
+  for (const [rho, wr] of [[RR_IN - WALL_T / 2, RR_IN], [RR_OUT + WALL_T / 2, RR_OUT]]) {
+    const gap = Math.atan2(tw, Math.sqrt(wr * wr - tw * tw));      // angular half-width of each room opening
+    for (let k = 0; k < 8; k++) {
+      const a = k * q + gap, b = (k + 1) * q - gap, n = Math.ceil((b - a) * rho / 1.5), d = (b - a) / n;
+      for (let i = 0; i < n; i++) rb(a + (i + .5) * d, rho, 0, WALL_T, 2 * rho * Math.sin(d / 2) + .12, WALL_H, mats.wall);
+    }
+  }
+}
+
+// Wall torch: (phi, r, t) = point on the wall face, ang = Y-rotation so the bracket points into the room.
+function torch(phi, r, t, ang) {
+  const [x, z] = polar(phi, r, t);
+  sconce(x, z, ang);
+}
+function buildTorches() {
+  const q = Math.PI / 4;
+  for (let k = 0; k < 8; k++) {
+    const phi = k * q;
+    for (const [s, r] of [[-1, 22], [1, 31]]) torch(phi, r, s * HALF, -phi + s * Math.PI / 2);         // radial corridor, staggered
+    for (const t of [-5, 5]) torch(phi, RIN + DEPTH, t, -phi + Math.PI);                                                     // room back wall
+    const a = phi + q / 2;                                                                            // ring corridor, between rooms
+    torch(a, RR_OUT, 0, -a + Math.PI);
+  }
+}
+
+// ───────── Corridor ceilings: stone barrel vaults with transverse rib arches, red runner carpet ─────────
+const CARPET_W = 2.6;   // one motif per CARPET_W metres
+function makeCarpetTexture() {
+  const S = 256, [c, g] = makeCanvas(S), rnd = seededRandom(31);
+  g.fillStyle = '#4e0b0c'; g.fillRect(0, 0, S, S);
+  g.strokeStyle = '#a8803e'; g.lineWidth = 5;                              // gold border along both edges
+  for (const y of [14, S - 14]) { g.beginPath(); g.moveTo(0, y); g.lineTo(S, y); g.stroke(); }
+  g.lineWidth = 2;
+  for (const y of [24, S - 24]) { g.beginPath(); g.moveTo(0, y); g.lineTo(S, y); g.stroke(); }
+  g.translate(S / 2, S / 2); g.strokeStyle = '#8f6a32'; g.lineWidth = 3;    // circle + star medallion
+  for (const r of [82, 70]) { g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke(); }
+  g.beginPath();
+  for (let i = 0; i <= 5; i++) { const a = -Math.PI / 2 + i * Math.PI * 4 / 5; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * 68, Math.sin(a) * 68); }
+  g.stroke(); g.setTransform(1, 0, 0, 1, 0, 0);
+  for (let i = 0; i < 3000; i++) { g.fillStyle = rnd() > .5 ? 'rgba(255,200,170,.05)' : 'rgba(0,0,0,.12)'; g.fillRect(rnd() * S, rnd() * S, 1.5, 1.5); }
+  return canvasTexture(c, { repeat: [1, 1], aniso: 8 });
+}
+// Half-cylinder vault of radius r and length len, its axis along local x (radial) or local z (tangential).
+const vaultX = (r, len) => new THREE.CylinderGeometry(r, r, len, 24, 1, true, 0, Math.PI).rotateZ(Math.PI / 2);
+const vaultZ = (r, len) => new THREE.CylinderGeometry(r, r, len, 24, 1, true, Math.PI / 2, Math.PI).rotateX(Math.PI / 2);
+const ribArch = (r, alongX) => { const g = new THREE.TorusGeometry(r, .2, 6, 20, Math.PI); return alongX ? g.rotateY(Math.PI / 2) : g; };
+const ROOM_RISE = 6.6;   // room vault crown above the walls (same height as before the rooms grew)
+// Room ceiling: tall ribbed vault running front-to-back, closed by gable ends, with a candle chandelier.
+function buildRoomCeiling(phi) {
+  // The vault spans the full room width but is flattened so its crown stays at the original height (ROOM_RISE).
+  const ang = -phi, vr = RW / 2 + .1, sy = ROOM_RISE / vr, len = DEPTH + 2 * WALL_OFF + WALL_T, top = WALL_H + ROOM_RISE;
+  let [x, z] = polar(phi, RC, 0);
+  add(vaultX(vr, len).scale(1, sy, 1), x, WALL_H, z, mats.vault, false, ang);
+  add(new THREE.BoxGeometry(len, .28, .34), x, top - .2, z, mats.rib, false, ang);            // ridge rib
+  for (const r of [RIN - WALL_OFF, RIN + DEPTH + WALL_OFF]) {                                   // gable ends
+    [x, z] = polar(phi, r, 0);
+    add(new THREE.CircleGeometry(vr, 32, 0, Math.PI).scale(1, sy, 1).rotateY(Math.PI / 2), x, WALL_H, z, mats.vault, false, ang);
+  }
+  for (let i = 0; i <= 6; i++) {                                                               // transverse ribs
+    [x, z] = polar(phi, RIN + .3 + (DEPTH - .6) * i / 6, 0);
+    add(ribArch(vr - .1, true).scale(1, sy, 1), x, WALL_H, z, mats.rib, false, ang);
+  }
+  [x, z] = polar(phi, RC, 0);
+  chandelier(x, z, top - .3, [[2.4, 5.6, 16], [1.4, 6.4, 10]]);
+}
+
+// Chandelier hanging from ceilingY: a chain plus iron rings [radius, height, candle count], candles on each ring.
+function chandelier(x, z, ceilingY, rings) {
+  const lowY = Math.min(...rings.map(r => r[1])), chain = ceilingY - lowY;
+  add(new THREE.CylinderGeometry(.04, .04, chain, 6), x, lowY + chain / 2, z, mats.iron, false);
+  for (const [rad, y, n] of rings) {
+    add(new THREE.TorusGeometry(rad, .06, 6, 32).rotateX(Math.PI / 2), x, y, z, mats.iron, false);
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2, cx = x + Math.cos(a) * rad, cz = z + Math.sin(a) * rad;
+      add(new THREE.CylinderGeometry(.04, .04, .26, 6), cx, y + .16, cz, mats.wax, false);
+      add(new THREE.ConeGeometry(.04, .13, 6), cx, y + .36, cz, mats.flame, false);
+    }
+  }
+}
+
+// Central hall: ribbed dome over the round wall, ribs rising from each pillar to a central boss, great chandelier.
+const DOME_SQUASH = .75;                    // dome height = HALL_R × this
+function buildHallDome() {
+  const R = HALL_R + .3, top = HALL_H + R * DOME_SQUASH;
+  add(new THREE.SphereGeometry(R, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, DOME_SQUASH, 1), 0, HALL_H, 0, mats.vault, false);
+  for (let k = 0; k < 8; k++) {
+    const g = new THREE.TorusGeometry(R - .2, .25, 6, 24, Math.PI / 2).scale(1, DOME_SQUASH, 1).rotateY(-(k + .5) * Math.PI / 4);
+    add(g, 0, HALL_H, 0, mats.rib, false);
+  }
+  add(new THREE.SphereGeometry(.7, 12, 8), 0, top - .3, 0, mats.rib, false);                     // central boss
+  chandelier(0, 0, top - .6, [[3, 8.2, 16], [2, 9, 12], [1, 9.8, 8]]);
+}
+
+function buildVaults() {
+  buildHallDome();
+  const r0 = HALL_R * Math.cos(Math.PI / 12) - .2, len = RIN - r0, vr = HALF + .1;
+  for (let k = 0; k < 8; k++) {                                            // radial corridors
+    const phi = k * Math.PI / 4, ang = -phi;
+    let [x, z] = polar(phi, r0 + len / 2, 0);
+    add(vaultX(vr, len), x, WALL_H, z, mats.vault, false, ang);
+    const n = Math.round(len / 3.3);
+    for (let i = 0; i <= n; i++) { [x, z] = polar(phi, r0 + .3 + (len - .6) * i / n, 0); add(ribArch(vr - .1, true), x, WALL_H, z, mats.rib, false, ang); }
+    const cg = new THREE.PlaneGeometry(len, CARPET_W).rotateX(-Math.PI / 2);
+    cg.attributes.uv.array.forEach((v, i, a) => { if (i % 2 === 0) a[i] = v * len / CARPET_W; });   // motif every CARPET_W
+    [x, z] = polar(phi, r0 + len / 2, 0);
+    add(cg, x, .02, z, mats.carpet, false, ang);
+  }
+  for (let k = 0; k < 8; k++) buildRoomCeiling(k * Math.PI / 4);
+  // ring corridor: vault only between rooms (each room has its own ceiling), capped where it meets the room wall
+  const q = Math.PI / 4, rho = (RR_IN + RR_OUT) / 2, rr = (RR_OUT - RR_IN) / 2 + .1;
+  const gap = Math.atan2(RW / 2 + WALL_OFF, rho);                       // angular half-width of a room
+  for (let k = 0; k < 8; k++) {
+    const a0 = k * q + gap, a1 = (k + 1) * q - gap, n = Math.ceil((a1 - a0) * rho / 1.5), d = (a1 - a0) / n;
+    for (let i = 0; i < n; i++) {
+      const a = a0 + (i + .5) * d, [x, z] = polar(a, rho, 0);
+      add(vaultZ(rr, 2 * rho * Math.sin(d / 2) + .05), x, WALL_H, z, mats.vault, false, -a);
+      if (i % 4 === 0) add(ribArch(rr - .1, false), x, WALL_H, z, mats.rib, false, -a);
+    }
+    for (const a of [a0, a1]) {
+      const [x, z] = polar(a, rho, 0);
+      add(new THREE.CircleGeometry(rr, 24, 0, Math.PI), x, WALL_H, z, mats.vault, false, -a);
+    }
+  }
+}
+
+function buildWorld() {
+  mats.stone = M(0xffffff, { map: makeStoneTexture(), roughness: .92 });
+  mats.wall.color.set(0xffffff); mats.wall.map = makeAshlarTexture();
+  mats.wax = M(0xeee0c0, { emissive: 0x663311, emissiveIntensity: .5, roughness: .6 });
+  mats.flame = M(0xffd080, { emissive: 0xffa040, emissiveIntensity: 3 });
+  mats.vault = mats.wall.clone(); mats.vault.side = THREE.DoubleSide;   // seen from inside
+  mats.rib = mats.stone.clone();
+  mats.carpet = M(0xffffff, { map: makeCarpetTexture(), roughness: .95 });
+  buildHall();
+  for (let k = 0; k < 8; k++) buildSpoke(k);
+  buildRing();
+  buildTorches();
+  buildVaults();
+  buildFloor();
+}
+buildWorld();
+flushBatches();
+
+// ───────── Player: apprentice mage (faces -Z at rotation 0) ─────────
+const player = new THREE.Group();
+scene.add(player);
+player.rotation.y = -Math.PI / 2; // faces the starting camera direction
+function part(geo, x, y, z, mat) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z); m.castShadow = true; player.add(m);
+}
+const robe = M(0x49316e, { roughness: .7 }), skin = M(0xe5b98e), hatMat = M(0x241a3d, { roughness: .65 });
+part(new THREE.CylinderGeometry(.36, .5, 1.25, 10), 0, 1, 0, robe);
+part(new THREE.SphereGeometry(.34, 12, 10), 0, 1.78, 0, skin);
+part(new THREE.CylinderGeometry(.48, .05, .12, 10), 0, 2.2, 0, mats.gold);
+part(new THREE.CylinderGeometry(.05, .42, .72, 8), 0, 2.55, 0, hatMat);
+part(new THREE.BoxGeometry(.2, .55, .22), -.2, .27, 0, mats.dark);
+part(new THREE.BoxGeometry(.2, .55, .22), .2, .27, 0, mats.dark);
+part(new THREE.SphereGeometry(.055, 8, 6), 0, 1.78, -.31, mats.gold);
+part(new THREE.BoxGeometry(.82, 1.15, .12), 0, 1.08, .25, M(0x241832));
+
+// ───────── Input (physical key codes: WASD works on Arabic layout) ─────────
+const START_YAW = Math.PI / 2, START_PITCH = .3, START_DIST = 7.2, CAM_MIN = 2.2, CAM_MAX = 22;
+let topView = false, topZoom = 1, topCx = 0, topCz = 0, topHalf = 20;
+let yaw = START_YAW, pitch = START_PITCH, lastX = 0, lastY = 0;
+let gy = heightAt(0, 0);                                // smoothed ground height under the player
+let camDist = START_DIST, camDistWanted = START_DIST, resetting = false, fovNow = FOV;
+const zoomCam = f => { camDistWanted = THREE.MathUtils.clamp(camDistWanted * f, CAM_MIN, CAM_MAX); };
+const keys = {}, joy = { x: 0, y: 0 };
+const clampPitch = p => THREE.MathUtils.clamp(p, -1.1, 1.45); // negative = camera low, looking up at the vaults
+
+function fitTop() {
+  const a = innerWidth / innerHeight;
+  topHalf = Math.max(FLOOR_D / 2 + 3, (FLOOR_W / 2 + 3) / a) / topZoom;
+  Object.assign(topCam, { left: -topHalf * a, right: topHalf * a, top: topHalf, bottom: -topHalf });
+  topCam.updateProjectionMatrix();
+}
+function setZoom(f) { topZoom = THREE.MathUtils.clamp(topZoom * f, .6, 4); fitTop(); }
+function toggleView() {
+  topView = !topView;
+  document.body.classList.toggle('top', topView);
+  scene.fog.density = topView ? 0 : FOG_DENSITY;
+  $('view').textContent = topView ? 'منظور الشخصية' : 'منظور علوي';
+  if (topView && document.pointerLockElement) document.exitPointerLock();
+  topCx = topCz = 0; topZoom = 1; fitTop(); player.visible = true;
+  for (const m of ceilings) m.visible = !topView;
+}
+addEventListener('wheel', e => { const f = e.deltaY < 0 ? .85 : 1.18; if (topView) setZoom(1 / f); else zoomCam(f); }, { passive: true });
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+  if (e.code === 'KeyV' && !e.repeat) toggleView();
+  if (topView && (e.code === 'Equal' || e.code === 'NumpadAdd')) setZoom(1.25);
+  if (topView && (e.code === 'Minus' || e.code === 'NumpadSubtract')) setZoom(.8);
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+
+const joyEl = $('joystick'), stick = $('stick');
+function joyMove(e) {
+  const r = joyEl.getBoundingClientRect();
+  const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+  const k = Math.min(1, 48 / (Math.hypot(dx, dy) || 1));
+  joy.x = dx * k / 48; joy.y = dy * k / 48;
+  stick.style.transform = `translate(${joy.x * 34}px,${joy.y * 34}px)`;
+}
+function joyEnd() { joy.x = joy.y = 0; stick.style.transform = 'translate(0,0)'; }
+joyEl.addEventListener('pointerdown', e => { joyEl.setPointerCapture(e.pointerId); joyMove(e); });
+joyEl.addEventListener('pointermove', e => { if (e.buttons) joyMove(e); });
+joyEl.addEventListener('pointerup', joyEnd);
+joyEl.addEventListener('pointercancel', joyEnd);
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; joyEnd(); });
+
+const lookEl = $('look');
+const ptrs = new Map(); let pinch = 0;
+const pdist = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+function dragLook(dx, dy) {
+  if (topView) { const upp = topHalf * 2 / innerHeight; topCx -= dx * upp; topCz -= dy * upp; return; }
+  resetting = false;
+  yaw += dx * .0085; pitch = clampPitch(pitch + dy * .006);
+}
+lookEl.addEventListener('pointerdown', e => {
+  lookEl.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 2) pinch = pdist();
+  lastX = e.clientX; lastY = e.clientY;
+});
+lookEl.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size >= 2) {                       // pinch = zoom
+    const d = pdist();
+    if (pinch > 0 && d > 0) { const f = pinch / d; topView ? setZoom(1 / f) : zoomCam(f); }
+    pinch = d; return;
+  }
+  dragLook(e.clientX - lastX, e.clientY - lastY);
+  lastX = e.clientX; lastY = e.clientY;
+});
+const lookEnd = e => { ptrs.delete(e.pointerId); pinch = 0; const r = [...ptrs.values()][0]; if (r) { lastX = r.x; lastY = r.y; } };
+lookEl.addEventListener('pointerup', lookEnd);
+lookEl.addEventListener('pointercancel', lookEnd);
+
+// Desktop: drag with the mouse to look; a plain click captures the pointer (if the browser allows it).
+let mDown = false, mMoved = 0;
+const cv = renderer.domElement;
+cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') { mDown = true; mMoved = 0; lastX = e.clientX; lastY = e.clientY; } });
+addEventListener('pointermove', e => {
+  if (!mDown || e.pointerType !== 'mouse' || document.pointerLockElement) return;
+  mMoved += Math.abs(e.clientX - lastX) + Math.abs(e.clientY - lastY);
+  dragLook(e.clientX - lastX, e.clientY - lastY); lastX = e.clientX; lastY = e.clientY;
+});
+addEventListener('pointerup', () => { mDown = false; });
+
+cv.addEventListener('click', () => { if (!coarse && !topView && mMoved < 5) { try { cv.requestPointerLock?.(); } catch (e) {} } });
+document.addEventListener('mousemove', e => {
+  if (topView || document.pointerLockElement !== renderer.domElement) return;
+  resetting = false;
+  yaw += e.movementX * .0045; pitch = clampPitch(pitch + e.movementY * .0042);
+});
+$('reset').addEventListener('click', () => { if (topView) { topCx = topCz = 0; topZoom = 1; fitTop(); } else { resetting = true; pitch = START_PITCH; camDistWanted = START_DIST; } });
+$('view').addEventListener('click', toggleView);
+$('zin').addEventListener('click', () => setZoom(1.25));
+$('zout').addEventListener('click', () => setZoom(.8));
+
+// ───────── Game loop ─────────
+const roomEl = $('room');
+function blocked(x, z) {
+  if (x * x + z * z > WORLD_R * WORLD_R) return true;
+  for (const c of colliders) {
+    const dx = x - c.x, dz = z - c.z;
+    if (dx * dx + dz * dz > c.r2) continue;
+    if (Math.abs(dx * c.cos - dz * c.sin) < c.hw + PLAYER_R && Math.abs(dx * c.sin + dz * c.cos) < c.hd + PLAYER_R) return true;
+  }
+  return false;
+}
+function updateRoomLabel() {
+  const p = player.position, rd = Math.hypot(p.x, p.z);
+  let name;
+  if (rd < HALL_R) name = 'البهو المركزي';
+  else {
+    name = rd > RR_IN - .2 && rd < RR_OUT + .2 ? 'الممر الدائري' : 'الممر الشعاعي';
+    for (let k = 0; k < 8; k++) {
+      const phi = k * Math.PI / 4, r = p.x * Math.cos(phi) + p.z * Math.sin(phi), t = -p.x * Math.sin(phi) + p.z * Math.cos(phi);
+      if (r > RIN && r < RIN + DEPTH && Math.abs(t) < RW / 2) { name = ROOMS[k]; break; }
+    }
+  }
+  if (roomEl.textContent !== name) roomEl.textContent = name;
+}
+
+const clock = new THREE.Clock();
+const camTarget = new THREE.Vector3(), off = new THREE.Vector3(), rayOrigin = new THREE.Vector3(), ray = new THREE.Raycaster();
+const RAY_OFFSETS = [0, -.35, .35];
+const lastCam = { x: NaN, y: 0, z: 0, yaw: 0, pitch: 0, dist: 0 }; // inputs of the last wall raycast
+let camAllowed = START_DIST;
+const held = c => keys[c] ? 1 : 0;
+const deadzone = v => Math.abs(v) < .12 ? 0 : v;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), .04), t = clock.elapsedTime, p = player.position;
+
+  // movement relative to camera yaw
+  let f = held('KeyW') + held('ArrowUp') - held('KeyS') - held('ArrowDown') - deadzone(joy.y);
+  let st = held('KeyD') + held('ArrowRight') - held('KeyA') - held('ArrowLeft') + deadzone(joy.x);
+  const turn = held('KeyE') - held('KeyQ');
+  if (turn) { yaw += turn * 2.2 * dt; resetting = false; }
+  const tilt = held('KeyF') - held('KeyR');
+  if (tilt) pitch = clampPitch(pitch + tilt * 1.4 * dt);
+  const zk = held('KeyC') - held('KeyZ');
+  if (zk) zoomCam(1 + zk * 1.2 * dt);
+  const mag = Math.hypot(f, st);
+  if (mag > 1) { f /= mag; st /= mag; }
+  const running = keys.ShiftLeft || keys.ShiftRight;
+  const speed = running ? 5.2 : 3.35, my = topView ? 0 : yaw, sy = Math.sin(my), cy = Math.cos(my); // plan view: up = north
+  const mx = sy * f + cy * st, mz = -cy * f + sy * st;
+  const ox = p.x, oz = p.z, nx = p.x + mx * speed * dt, nz = p.z + mz * speed * dt;
+  if (!blocked(nx, p.z)) p.x = nx;
+  if (!blocked(p.x, nz)) p.z = nz;
+  gy += (heightAt(p.x, p.z) - gy) * Math.min(1, dt * 14);   // glide up/down the steps
+
+  if (mag > .05) {
+    let d = Math.atan2(-mx, -mz) - player.rotation.y;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    player.rotation.y += d * Math.min(1, dt * 14);
+    p.y = gy + Math.abs(Math.sin(t * 11)) * .045;
+  } else p.y = gy;
+
+  // smooth "recenter behind the character" after pressing the reset button
+  if (resetting && !topView) {
+    let d = -player.rotation.y - yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    yaw += d * Math.min(1, dt * 7);
+    if (Math.abs(d) < .01) resetting = false;
+  }
+
+  // ambient animation + shadow frustum follows the player
+  mats.rune.emissiveIntensity = 1.4 + Math.sin(t * 1.6) * .35;
+  warm.intensity = 150 + Math.sin(t * 7) * 6 + Math.sin(t * 13) * 4;     // candle flicker
+  candleGlow.intensity = 42 + Math.sin(t * 9) * 2 + Math.sin(t * 17) * 1.5;
+  candleGlow.position.set(p.x, p.y + 2.6, p.z);
+  mats.flame.emissiveIntensity = 2.6 + Math.sin(t * 11) * .4;
+  const moved = p.x !== ox || p.z !== oz;
+  if (moved || mag > .05) {                                           // shadow map + room label only when something moved
+    moon.target.position.copy(p);
+    moon.position.copy(p).add(moonOffset);
+    renderer.shadowMap.needsUpdate = true;
+    updateRoomLabel();
+  }
+
+  if (!topView) {
+    // third-person camera: rigid orbit around the character, wall-safe, smooth zoom/FOV
+    camTarget.set(p.x, gy + 1.45, p.z);
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const dirX = -sy * cp, dirY = .45 + sp, dirZ = cy * cp;          // from target toward camera
+    off.set(dirX, dirY, dirZ).normalize();
+    // several rays (center + left/right) so the lens never pokes through wall corners
+    // Raycasting the merged walls is the costliest CPU step: redo it only when target, angle or zoom changed.
+    const L = lastCam;
+    if (Math.abs(camTarget.x - L.x) + Math.abs(camTarget.y - L.y) + Math.abs(camTarget.z - L.z) > .01 ||
+        Math.abs(yaw - L.yaw) + Math.abs(pitch - L.pitch) > .002 || Math.abs(camDistWanted - L.dist) > .01) {
+      Object.assign(L, { x: camTarget.x, y: camTarget.y, z: camTarget.z, yaw, pitch, dist: camDistWanted });
+      camAllowed = camDistWanted;
+      const rx = cy, rz = sy;                                         // camera-right on the ground
+      for (const o of RAY_OFFSETS) {
+        rayOrigin.set(camTarget.x + rx * o * .4, camTarget.y, camTarget.z + rz * o * .4);
+        ray.set(rayOrigin, off);
+        ray.far = camDistWanted + .4;
+        const hit = ray.intersectObjects(occluders, false)[0];
+        if (hit) camAllowed = Math.min(camAllowed, hit.distance - .45);
+      }
+      camAllowed = Math.max(camAllowed, .9);
+    }
+    const allowed = camAllowed;
+    if (allowed < camDist) camDist = allowed;                         // snap in (never clip)
+    else camDist += (allowed - camDist) * (1 - Math.exp(-dt * 4));    // ease out
+    camera.position.copy(camTarget).addScaledVector(off, camDist);
+    if (camera.position.y < gy + .35) camera.position.y = gy + .35;
+    player.visible = camDist > 1.6;
+    const lookUp = Math.max(0, -pitch) * 4;                         // tilt the view up toward the ceiling
+    camera.lookAt(camTarget.x, camTarget.y + (camDist < 3 ? .25 : 0) + lookUp, camTarget.z);
+    const wantFov = running && mag > .1 ? FOV_RUN : FOV;
+    fovNow += (wantFov - fovNow) * Math.min(1, dt * 5);
+    if (Math.abs(camera.fov - fovNow) > .01) { camera.fov = fovNow; camera.updateProjectionMatrix(); }
+  } else {
+    topCam.position.set(topCx, 60, topCz);
+    topCam.lookAt(topCx, 0, topCz);
+  }
+
+  renderer.render(scene, topView ? topCam : camera);
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(pixelRatio());
+  renderer.setSize(innerWidth, innerHeight);
+  fitTop();
+});
+
+renderer.shadowMap.needsUpdate = true;
+window.__ok = true;
+animate();
+setTimeout(() => { $('loading').style.opacity = '0'; setTimeout(() => $('loading').remove(), 550); }, 700);
+setTimeout(() => { $('hint').style.opacity = '0'; }, 8000);
+</script>
+</body>
+</html>
