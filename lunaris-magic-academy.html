@@ -289,7 +289,7 @@ const RIN = 40, DEPTH = 14, RW = 20, RC = RIN + DEPTH / 2;     // room: inner ra
 const RR_IN = 44, RR_OUT = 50;                                // ring corridor radii
 const WALL_H = HALL_H, WALL_T = 1.2;                          // wall thickness ≈ pillar shaft
 const WALL_OFF = (WALL_T - .4) / 2;                           // walls grow outward so clear widths stay the same
-const WORLD_R = 60, PLAYER_R = .38;                           // movement boundary, player collision radius
+const WORLD_R = 60, PLAYER_R = .38, PLAYER_HEIGHT = 2.35;     // world boundary and player capsule dimensions
 const ROOMS = ['فصل تعليم السحر', 'مختبر الجرعات', 'المكتبة السحرية', 'قاعة التدريب', 'غرفة الآثار السحرية', 'العيادة', 'مكتب المدير', 'غرفة التعاويذ'];
 const polar = (phi, r, t) => [Math.cos(phi) * r - Math.sin(phi) * t, Math.sin(phi) * r + Math.cos(phi) * t];
 const floorGeos = [];
@@ -426,6 +426,7 @@ function buildDais() {
 const doorCache = new Map();
 const portcullises = []; // independent moving iron gates; kept out of static geometry batches
 const PORTCULLIS_TRAVEL = 6.85;
+const PORTCULLIS_OPEN_RADIUS = 4.8, PORTCULLIS_CLOSE_RADIUS = 6.2;
 function buildPortcullis(x, z, ang, hw, depth) {
   const mount = new THREE.Group();
   mount.position.set(x, 0, z);
@@ -463,7 +464,11 @@ function buildPortcullis(x, z, ang, hw, depth) {
   addMerged(mount, fixedStone, mats.stone);
   addMerged(mount, fixedIron, mats.iron);
   scene.add(mount);
-  const controller = { group: gate, y: 0, target: 0 };
+  const controller = {
+    group: gate, y: 0, target: 0,
+    x, z, cos: Math.cos(ang), sin: Math.sin(ang),
+    planeX: faceX, halfWidth: hw,
+  };
   portcullises.push(controller);
   return controller;
 }
@@ -826,6 +831,18 @@ function blocked(x, z) {
     if (dx * dx + dz * dz > c.r2) continue;
     if (Math.abs(dx * c.cos - dz * c.sin) < c.hw + PLAYER_R && Math.abs(dx * c.sin + dz * c.cos) < c.hd + PLAYER_R) return true;
   }
+
+  // A lowered grille is a real barrier, not a visual prop. Test the player's
+  // ground-plane footprint against the gate's oriented plane until it clears
+  // the full player height.
+  for (const gate of portcullises) {
+    if (gate.y >= PLAYER_HEIGHT) continue;
+    const dx = x - gate.x, dz = z - gate.z;
+    const localX = dx * gate.cos - dz * gate.sin;
+    const localZ = dx * gate.sin + dz * gate.cos;
+    if (Math.abs(localX - gate.planeX) < .16 + PLAYER_R &&
+        Math.abs(localZ) < gate.halfWidth + PLAYER_R) return true;
+  }
   return false;
 }
 function updateRoomLabel() {
@@ -853,6 +870,14 @@ const deadzone = v => Math.abs(v) < .12 ? 0 : v;
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), .04), t = clock.elapsedTime, p = player.position;
+
+  // Approach-operated portcullises: open before the player reaches the grille,
+  // then close only after the player has cleared the doorway on either side.
+  for (const gate of portcullises) {
+    const distance = Math.hypot(p.x - gate.x, p.z - gate.z);
+    if (gate.target === 0 && distance < PORTCULLIS_OPEN_RADIUS) setPortcullis(gate, true);
+    else if (gate.target > 0 && distance > PORTCULLIS_CLOSE_RADIUS) setPortcullis(gate, false);
+  }
 
   // movement relative to camera yaw
   let f = held('KeyW') + held('ArrowUp') - held('KeyS') - held('ArrowDown') - deadzone(joy.y);
