@@ -932,3 +932,29 @@ function animate() {
     topCam.position.set(topCx, 60, topCz);
     topCam.lookAt(topCx, 0, topCz);
   }
+
+  renderer.render(scene, topView ? topCam : camera);
+
+  // Hide the loading screen only after the first frame has rendered successfully.
+  if (!window.__ok) {
+    window.__ok = true;
+    const loading = $('loading');
+    loading.style.opacity = '0';
+    setTimeout(() => loading.remove(), 550);
+    setTimeout(() => { $('hint').style.opacity = '0'; }, 8000);
+  }
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(pixelRatio());
+  renderer.setSize(innerWidth, innerHeight);
+  fitTop();
+});
+
+renderer.shadowMap.needsUpdate = true;
+animate();
+</script>
+</body>
+</html>
