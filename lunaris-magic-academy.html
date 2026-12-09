@@ -290,7 +290,7 @@ const RR_IN = 44, RR_OUT = 50;                                // ring corridor r
 const WALL_H = HALL_H, WALL_T = 1.2;                          // wall thickness ≈ pillar shaft
 const WALL_OFF = (WALL_T - .4) / 2;                           // walls grow outward so clear widths stay the same
 const WORLD_R = 60, PLAYER_R = .38, PLAYER_HEIGHT = 2.35;     // world boundary and player capsule dimensions
-const ROOMS = ['فصل تعليم السحر', 'مختبر الجرعات', 'المكتبة السحرية', 'قاعة التدريب', 'غرفة الآثار السحرية', 'العيادة', 'مكتب المدير', 'غرفة التعاويذ'];
+const ROOMS = ['Clocktower', 'Throne Hall', 'Spirit Chamber', "Mage's Tomb", 'Realm Gate', 'Alchemist Hall', 'Curse Vault', 'Time Temple'];
 const polar = (phi, r, t) => [Math.cos(phi) * r - Math.sin(phi) * t, Math.sin(phi) * r + Math.cos(phi) * t];
 const floorGeos = [];
 
@@ -848,7 +848,7 @@ function blocked(x, z) {
 function updateRoomLabel() {
   const p = player.position, rd = Math.hypot(p.x, p.z);
   let name;
-  if (rd < HALL_R) name = 'البهو المركزي';
+  if (rd < HALL_R) name = 'Council Hall';
   else {
     name = rd > RR_IN - .2 && rd < RR_OUT + .2 ? 'الممر الدائري' : 'الممر الشعاعي';
     for (let k = 0; k < 8; k++) {
