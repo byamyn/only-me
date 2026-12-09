@@ -17,8 +17,11 @@ canvas{display:block;width:100%;height:100%;outline:none}
 
 /* HUD */
 #hud{position:fixed;inset:0;pointer-events:none;color:#fff}
-#minimap{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;width:116px;height:116px;padding:0;border:1px solid #c7a96b88;border-radius:50%;overflow:hidden;background:#090817;box-shadow:0 4px 16px #0009}
+#minimap{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;width:116px;height:116px;padding:0;border:1px solid #c7a96b88;border-radius:50%;overflow:hidden;background:#090817;box-shadow:0 4px 16px #0009;pointer-events:auto;cursor:zoom-in;transition:width .22s ease,height .22s ease,border-radius .22s ease,top .22s ease,left .22s ease;z-index:5;touch-action:manipulation}
 #minimap canvas{width:100%;height:100%;display:block}
+#minimap.expanded{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(86vw,76vh,520px);height:min(86vw,76vh,520px);border-radius:18px;cursor:zoom-out;box-shadow:0 0 0 100vmax #05030dcc,0 12px 48px #000;z-index:20}
+#minimap::after{content:"تكبير الخريطة";position:absolute;bottom:8px;left:50%;transform:translateX(-50%);padding:4px 8px;border-radius:12px;background:#090817cc;color:#f1dfad;font-size:10px;white-space:nowrap;pointer-events:none;opacity:.9}
+#minimap.expanded::after{content:"اضغط لإغلاق الخريطة";font-size:12px;bottom:12px}
 #room{position:absolute;top:max(17px,env(safe-area-inset-top));right:14px;max-width:55vw;padding:8px 12px;border:1px solid #d5b76b66;border-radius:10px;background:#100d24bb;color:#f1dfad;font-size:12px;text-align:center}
 #hint{position:absolute;left:50%;top:max(62px,calc(env(safe-area-inset-top) + 48px));transform:translateX(-50%);padding:6px 10px;border-radius:20px;background:#100d24a8;color:#c8bbdf;font-size:11px;white-space:nowrap;transition:opacity 1s}
 #help{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:7px 12px;border:1px solid #9f82c844;border-radius:20px;background:#100d24b9;color:#d7cce8;font-size:11px;white-space:nowrap}
@@ -76,7 +79,7 @@ body.top #look{display:block;left:0;width:100%;height:100%}
 <body>
 <div id="loading"><div><b>LUNARIS</b><span>جارٍ تجهيز أكاديمية السحر…</span></div></div>
 <div id="hud">
-  <div id="minimap" role="img" aria-label="خريطة مصغرة للأكاديمية توضح القاعة المركزية والغرف الثماني وموقع اللاعب"><canvas id="mapCanvas" width="232" height="232"></canvas></div>
+  <div id="minimap" role="button" tabindex="0" aria-expanded="false" aria-label="تكبير خريطة الأكاديمية وإظهار أسماء الأماكن"><canvas id="mapCanvas" width="232" height="232"></canvas></div>
   <div id="room">Council Hall</div>
   <div id="hint">استكشف الأكاديمية · الطابق الأرضي</div>
   <div id="help">
@@ -861,6 +864,17 @@ function updateRoomLabel() {
 }
 
 // Live top-down capture of the actual 3D academy, rendered into a small viewport.
+const minimapEl = $('minimap');
+let minimapExpanded = false;
+function toggleMiniMap() {
+  minimapExpanded = !minimapExpanded;
+  minimapEl.classList.toggle('expanded', minimapExpanded);
+  minimapEl.setAttribute('aria-expanded', String(minimapExpanded));
+  minimapEl.setAttribute('aria-label', minimapExpanded ? 'إغلاق الخريطة الموسعة' : 'تكبير خريطة الأكاديمية وإظهار أسماء الأماكن');
+}
+minimapEl.addEventListener('click', toggleMiniMap);
+minimapEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleMiniMap(); } });
+
 const minimapCamera = new THREE.OrthographicCamera(-WORLD_R, WORLD_R, WORLD_R, -WORLD_R, .1, 180);
 minimapCamera.up.set(0, 0, -1);
 minimapCamera.position.set(0, 100, 0);
@@ -872,9 +886,10 @@ function renderMiniMap() {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  const size = 116;
+  const size = minimapExpanded ? Math.min(520, Math.floor(Math.min(innerWidth, innerHeight) * .86)) : 116;
   const ratio = renderer.getPixelRatio();
   const pixelSize = Math.round(size * ratio);
+  if (canvas.width !== pixelSize || canvas.height !== pixelSize) { canvas.width = pixelSize; canvas.height = pixelSize; }
 
   // Temporarily use brighter, shadow-free lighting for map readability only.
   const previousFog = scene.fog;
@@ -921,6 +936,25 @@ function renderMiniMap() {
   ctx.lineWidth = 2;
   ctx.strokeStyle = '#ffffff';
   ctx.stroke();
+
+  // Room labels are shown only in the expanded map to keep the compact HUD uncluttered.
+  if (minimapExpanded) {
+    const label = (name, x, z) => {
+      const tx = center + x * mapScale, ty = center + z * mapScale;
+      ctx.font = '600 ' + Math.max(11, canvas.width * .027) + 'px system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const padX = 7, w = ctx.measureText(name).width + padX * 2, h = Math.max(20, canvas.width * .048);
+      ctx.fillStyle = 'rgba(10,7,22,.86)';
+      ctx.strokeStyle = 'rgba(220,190,120,.8)'; ctx.lineWidth = Math.max(1, canvas.width * .0025);
+      ctx.beginPath(); ctx.roundRect(tx - w / 2, ty - h / 2, w, h, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff0c6'; ctx.fillText(name, tx, ty);
+    };
+    label('Council Hall', 0, 0);
+    for (let k = 0; k < ROOMS.length; k++) {
+      const [x, z] = polar(k * Math.PI / 4, RC, 0);
+      label(ROOMS[k], x, z);
+    }
+  }
 }
 
 const clock = new THREE.Clock();
