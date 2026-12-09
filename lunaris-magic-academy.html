@@ -218,7 +218,6 @@ function flushBatches() {
   }
   batches.clear();
   scene.updateMatrixWorld(true);}
-
 // ───────── World ─────────
 // Helpers: box/cyl(...) queue static geometry, col(x, z, w, d) adds a collider,
 // rb(phi, r, t, ar, at, h, mat) places spoke-aligned boxes (polar coordinates).
@@ -413,9 +412,11 @@ const doorCache = new Map();
 const portcullises = []; // independent moving iron gates; kept out of static geometry batches
 const PORTCULLIS_TRAVEL = 6.85;
 function buildPortcullis(x, z, ang, hw, depth) {
+  const mount = new THREE.Group();
+  mount.position.set(x, 0, z);
+  mount.rotation.y = ang;
   const gate = new THREE.Group();
-  gate.position.set(x, 0, z);
-  gate.rotation.y = ang;
+  mount.add(gate);
   const faceX = depth / 2 + .22;
   const iron = mats.iron;
   const barW = .14, barD = .14, spacing = .58;
@@ -437,20 +438,19 @@ function buildPortcullis(x, z, ang, hw, depth) {
   }
   for (const y of [.24, 1.42]) {
     const rail = new THREE.Mesh(new THREE.BoxGeometry(.18, .18, hw * 2 - .12), iron);
-    rail.position.set(faceX, y, 0); rail.castShadow = true; gate.add(rail);
-  }
+    rail.position.set(faceX, y, 0); rail.castShadow = true; gate.add(rail);  }
   // Guide channels and a compact stone-and-iron pocket above the arch.
   for (const side of [-1, 1]) {
     const guide = new THREE.Mesh(new THREE.BoxGeometry(.28, 6.35, .24), mats.stone);
-    guide.position.set(faceX, 3.17, side * (hw + .12)); guide.castShadow = true; gate.add(guide);
+    guide.position.set(faceX, 3.17, side * (hw + .12)); guide.castShadow = true; mount.add(guide);
     const inner = new THREE.Mesh(new THREE.BoxGeometry(.3, 6.25, .055), iron);
-    inner.position.set(faceX + .13, 3.17, side * (hw + .12)); gate.add(inner);
+    inner.position.set(faceX + .13, 3.17, side * (hw + .12)); mount.add(inner);
   }
   const hood = new THREE.Mesh(new THREE.BoxGeometry(.58, .72, hw * 2 + .72), mats.stone);
-  hood.position.set(faceX, 6.98, 0); hood.castShadow = true; hood.receiveShadow = true; gate.add(hood);
+  hood.position.set(faceX, 6.98, 0); hood.castShadow = true; hood.receiveShadow = true; mount.add(hood);
   const hoodLip = new THREE.Mesh(new THREE.BoxGeometry(.64, .12, hw * 2 + .82), mats.iron);
-  hoodLip.position.set(faceX, 6.58, 0); gate.add(hoodLip);
-  scene.add(gate);
+  hoodLip.position.set(faceX, 6.58, 0); mount.add(hoodLip);
+  scene.add(mount);
   const controller = { group: gate, y: 0, target: 0 };
   portcullises.push(controller);
   return controller;
@@ -657,8 +657,7 @@ function buildVaults() {
   // ring corridor: vault only between rooms (each room has its own ceiling), capped where it meets the room wall
   const q = Math.PI / 4, rho = (RR_IN + RR_OUT) / 2, rr = (RR_OUT - RR_IN) / 2 + .1;
   const gap = Math.atan2(RW / 2 + WALL_OFF, rho);                       // angular half-width of a room
-  for (let k = 0; k < 8; k++) {
-    const a0 = k * q + gap, a1 = (k + 1) * q - gap, n = Math.ceil((a1 - a0) * rho / 1.5), d = (a1 - a0) / n;
+  for (let k = 0; k < 8; k++) {    const a0 = k * q + gap, a1 = (k + 1) * q - gap, n = Math.ceil((a1 - a0) * rho / 1.5), d = (a1 - a0) / n;
     for (let i = 0; i < n; i++) {
       const a = a0 + (i + .5) * d, [x, z] = polar(a, rho, 0);
       add(vaultZ(rr, 2 * rho * Math.sin(d / 2) + .05), x, WALL_H, z, mats.vault, false, -a);
@@ -938,26 +937,3 @@ function animate() {
     topCam.position.set(topCx, 60, topCz);
     topCam.lookAt(topCx, 0, topCz);
   }
-
-  renderer.render(scene, topView ? topCam : camera);
-}
-
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setPixelRatio(pixelRatio());
-  renderer.setSize(innerWidth, innerHeight);
-  fitTop();
-});
-
-renderer.shadowMap.needsUpdate = true;
-window.__ok = true;
-animate();
-setTimeout(() => { $('loading').style.opacity = '0'; setTimeout(() => $('loading').remove(), 550); }, 700);
-setTimeout(() => { $('hint').style.opacity = '0'; }, 8000);
-// One quiet opening/closing pass demonstrates the gate mechanism; no player input or sound.
-setTimeout(() => portcullises.forEach(g => setPortcullis(g, true)), 1400);
-setTimeout(() => portcullises.forEach(g => setPortcullis(g, false)), 5600);
-</script>
-</body>
-</html>
