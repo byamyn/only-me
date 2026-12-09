@@ -48,13 +48,29 @@ body.top #look{display:block;left:0;width:100%;height:100%}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script>
-// Shown only if the 3D engine fails to load.
+// Report startup failures without mistaking a slow first frame for a failed load.
 (function () {
-  const msg = t => { const s = document.querySelector('#loading span'); if (s && !window.__ok) s.textContent = t; };
-  addEventListener('error', e => msg('حدث خطأ أثناء التحميل: ' + (e.message || '')));
-  setTimeout(() => msg('تعذّر تحميل المحرك ثلاثي الأبعاد. تحقق من الاتصال بالإنترنت ثم أعد المحاولة.'), 9000);
-})();
-</script>
+  window.__ok = false;
+
+  const showError = message => {
+    const status = document.querySelector('#loading span');
+    if (status && !window.__ok) status.textContent = message;
+  };
+
+  addEventListener('error', event => {
+    showError('حدث خطأ أثناء تشغيل اللعبة: ' + (event.message || 'تعذر تحميل أحد الملفات.'));
+  });
+
+  addEventListener('unhandledrejection', event => {
+    const reason = event.reason;
+    const detail = reason && reason.message ? reason.message : String(reason || '');
+    showError('تعذر تحميل أحد مكونات اللعبة: ' + (detail || 'خطأ غير معروف.'));
+  });
+
+  setTimeout(() => {
+    showError('تعذر تشغيل العالم ثلاثي الأبعاد. تحقق من الاتصال ودعم WebGL ثم أعد المحاولة.');
+  }, 9000);
+})();</script>
 </head>
 <body>
 <div id="loading"><div><b>LUNARIS</b><span>جارٍ تجهيز أكاديمية السحر…</span></div></div>
