@@ -17,7 +17,8 @@ canvas{display:block;width:100%;height:100%;outline:none}
 
 /* HUD */
 #hud{position:fixed;inset:0;pointer-events:none;color:#fff}
-#brand{position:absolute;top:max(14px,env(safe-area-inset-top));left:16px;padding:9px 13px;border:1px solid #a98bd855;border-radius:12px;background:#100d24bb;backdrop-filter:blur(8px);font:20px Georgia,serif;letter-spacing:2px;color:#e6d1ff;text-shadow:0 0 15px #b58aff}
+#minimap{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;width:154px;height:154px;padding:5px;border:1px solid #c7a96b88;border-radius:15px;background:linear-gradient(145deg,#171229eF,#090817eF);box-shadow:0 5px 22px #0009,inset 0 0 18px #9b7ac522;backdrop-filter:blur(8px)}
+#minimap canvas{width:100%;height:100%;display:block}
 #room{position:absolute;top:max(17px,env(safe-area-inset-top));right:14px;max-width:55vw;padding:8px 12px;border:1px solid #d5b76b66;border-radius:10px;background:#100d24bb;color:#f1dfad;font-size:12px;text-align:center}
 #hint{position:absolute;left:50%;top:max(62px,calc(env(safe-area-inset-top) + 48px));transform:translateX(-50%);padding:6px 10px;border-radius:20px;background:#100d24a8;color:#c8bbdf;font-size:11px;white-space:nowrap;transition:opacity 1s}
 #help{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:7px 12px;border:1px solid #9f82c844;border-radius:20px;background:#100d24b9;color:#d7cce8;font-size:11px;white-space:nowrap}
@@ -75,8 +76,8 @@ body.top #look{display:block;left:0;width:100%;height:100%}
 <body>
 <div id="loading"><div><b>LUNARIS</b><span>جارٍ تجهيز أكاديمية السحر…</span></div></div>
 <div id="hud">
-  <div id="brand">LUNARIS</div>
-  <div id="room">البهو المركزي</div>
+  <div id="minimap" role="img" aria-label="خريطة مصغرة للأكاديمية توضح القاعة المركزية والغرف الثماني وموقع اللاعب"><canvas id="mapCanvas" width="308" height="308"></canvas></div>
+  <div id="room">Council Hall</div>
   <div id="hint">استكشف الأكاديمية · الطابق الأرضي</div>
   <div id="help">
     <span class="only-desktop">WASD للحركة · Shift للركض · V للمنظور العلوي · اسحب بالفأرة أو انقر للتحكم بالكاميرا · Q/E تدوير · R/F إمالة · Z/C تقريب · العجلة للتقريب · Esc لتحرير المؤشر</span>
@@ -859,6 +860,107 @@ function updateRoomLabel() {
   if (roomEl.textContent !== name) roomEl.textContent = name;
 }
 
+function drawMiniMap() {
+  const canvas = $('mapCanvas');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const size = 154, center = size / 2, scale = 1.12;
+  const point = (x, z) => [center + x * scale, center + z * scale];
+  const polarPoint = (phi, r, t) => point(
+    Math.cos(phi) * r - Math.sin(phi) * t,
+    Math.sin(phi) * r + Math.cos(phi) * t
+  );
+
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  ctx.clearRect(0, 0, size, size);
+
+  // World boundary and outer circulation ring.
+  ctx.beginPath();
+  ctx.arc(center, center, WORLD_R * scale, 0, Math.PI * 2);
+  ctx.fillStyle = '#0b0a17';
+  ctx.fill();
+  ctx.strokeStyle = '#a98bce88';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(center, center, RR_OUT * scale, 0, Math.PI * 2);
+  ctx.arc(center, center, RR_IN * scale, 0, Math.PI * 2, true);
+  ctx.fillStyle = '#78628a55';
+  ctx.fill('evenodd');
+
+  // Eight radial corridors, matching the world-generation angles.
+  for (let k = 0; k < 8; k++) {
+    const phi = k * Math.PI / 4;
+    const a = polarPoint(phi, HALL_R, 0);
+    const b = polarPoint(phi, RIN, 0);
+    ctx.beginPath();
+    ctx.moveTo(...a);
+    ctx.lineTo(...b);
+    ctx.strokeStyle = '#8f7aa955';
+    ctx.lineWidth = 7.2 * scale;
+    ctx.lineCap = 'butt';
+    ctx.stroke();
+  }
+
+  // Eight room footprints: 14 m radial depth × 20 m width.
+  for (let k = 0; k < 8; k++) {
+    const phi = k * Math.PI / 4;
+    const corners = [
+      polarPoint(phi, RIN, -RW / 2),
+      polarPoint(phi, RIN + DEPTH, -RW / 2),
+      polarPoint(phi, RIN + DEPTH, RW / 2),
+      polarPoint(phi, RIN, RW / 2)
+    ];
+    ctx.beginPath();
+    corners.forEach((v, i) => i ? ctx.lineTo(...v) : ctx.moveTo(...v));
+    ctx.closePath();
+    ctx.fillStyle = '#49385f';
+    ctx.fill();
+    ctx.strokeStyle = '#c2a66c';
+    ctx.lineWidth = 1.15;
+    ctx.stroke();
+
+    const label = polarPoint(phi, RC, 0);
+    ctx.fillStyle = '#f3e5c3';
+    ctx.font = 'bold 8px system-ui';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(k + 1), label[0], label[1]);
+  }
+
+  // Central Council Hall.
+  ctx.beginPath();
+  ctx.arc(center, center, HALL_R * scale, 0, Math.PI * 2);
+  ctx.fillStyle = '#8d7048';
+  ctx.fill();
+  ctx.strokeStyle = '#f0d28a';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  ctx.fillStyle = '#fff0c8';
+  ctx.font = 'bold 8px system-ui';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('C', center, center);
+
+  // Player marker follows the exact world x/z coordinates.
+  const playerPoint = point(player.position.x, player.position.z);
+  ctx.beginPath();
+  ctx.arc(playerPoint[0], playerPoint[1], 4.2, 0, Math.PI * 2);
+  ctx.fillStyle = '#72e7ff';
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.3;
+  ctx.stroke();
+
+  ctx.fillStyle = '#e8ddff';
+  ctx.font = 'bold 8px system-ui';
+  ctx.textAlign = 'center';
+  ctx.fillText('N', center, 8);
+}
+drawMiniMap();
+
 const clock = new THREE.Clock();
 const camTarget = new THREE.Vector3(), off = new THREE.Vector3(), rayOrigin = new THREE.Vector3(), ray = new THREE.Raycaster();
 const RAY_OFFSETS = [0, -.35, .35];
@@ -933,6 +1035,7 @@ function animate() {
     moon.position.copy(p).add(moonOffset);
     renderer.shadowMap.needsUpdate = true;
     updateRoomLabel();
+    drawMiniMap();
   }
 
   if (!topView) {
