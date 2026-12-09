@@ -852,7 +852,7 @@ function updateRoomLabel() {
   let name;
   if (rd < HALL_R) name = 'المجلس';
   else {
-    name = rd > RR_IN - .2 && rd < RR_OUT + .2 ? 'الممر الدائري' : 'الممر الشعاعي';
+    name = 'الممرات الملكية';
     for (let k = 0; k < 8; k++) {
       const phi = k * Math.PI / 4, r = p.x * Math.cos(phi) + p.z * Math.sin(phi), t = -p.x * Math.sin(phi) + p.z * Math.cos(phi);
       if (r > RIN && r < RIN + DEPTH && Math.abs(t) < RW / 2) { name = ROOMS[k]; break; }
