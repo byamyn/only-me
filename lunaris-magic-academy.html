@@ -217,8 +217,7 @@ function flushBatches() {
     b.geos.forEach(g => g.dispose());
   }
   batches.clear();
-  scene.updateMatrixWorld(true);
-}
+  scene.updateMatrixWorld(true);}
 
 // ───────── World ─────────
 // Helpers: box/cyl(...) queue static geometry, col(x, z, w, d) adds a collider,
@@ -411,6 +410,55 @@ function buildDais() {
 // ───────── Doors: round-arched stone doorway with a protruding voussoir frame and candle sconces ─────────
 // Local axes: x = through the wall, y = up, z = across the opening. Every arch peaks at DOOR_SPRING + DOOR_RISE.
 const doorCache = new Map();
+const portcullises = []; // independent moving iron gates; kept out of static geometry batches
+const PORTCULLIS_TRAVEL = 6.85;
+function buildPortcullis(x, z, ang, hw, depth) {
+  const gate = new THREE.Group();
+  gate.position.set(x, 0, z);
+  gate.rotation.y = ang;
+  const faceX = depth / 2 + .22;
+  const iron = mats.iron;
+  const barW = .14, barD = .14, spacing = .58;
+  const count = Math.floor((hw * 2 - .34) / spacing) + 1;
+  const step = (hw * 2 - .34) / Math.max(1, count - 1);
+  for (let i = 0; i < count; i++) {
+    const lateral = -hw + .17 + i * step;
+    const archTop = DOOR_SPRING + Math.sqrt(Math.max(0, hw * hw - lateral * lateral)) - .12;
+    const h = Math.max(1.35, archTop);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(barW, h, barD), iron);
+    bar.position.set(faceX, h / 2, lateral);
+    bar.castShadow = true; bar.receiveShadow = true;
+    gate.add(bar);
+    // Small forged cap keeps the bars visually crisp without turning them into spearheads.
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(barW * 1.12, .12, barD * 1.12), mats.gold);
+    cap.position.set(faceX, h + .02, lateral);
+    cap.castShadow = true;
+    gate.add(cap);
+  }
+  for (const y of [.24, 1.42]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(.18, .18, hw * 2 - .12), iron);
+    rail.position.set(faceX, y, 0); rail.castShadow = true; gate.add(rail);
+  }
+  // Guide channels and a compact stone-and-iron pocket above the arch.
+  for (const side of [-1, 1]) {
+    const guide = new THREE.Mesh(new THREE.BoxGeometry(.28, 6.35, .24), mats.stone);
+    guide.position.set(faceX, 3.17, side * (hw + .12)); guide.castShadow = true; gate.add(guide);
+    const inner = new THREE.Mesh(new THREE.BoxGeometry(.3, 6.25, .055), iron);
+    inner.position.set(faceX + .13, 3.17, side * (hw + .12)); gate.add(inner);
+  }
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(.58, .72, hw * 2 + .72), mats.stone);
+  hood.position.set(faceX, 6.98, 0); hood.castShadow = true; hood.receiveShadow = true; gate.add(hood);
+  const hoodLip = new THREE.Mesh(new THREE.BoxGeometry(.64, .12, hw * 2 + .82), mats.iron);
+  hoodLip.position.set(faceX, 6.58, 0); gate.add(hoodLip);
+  scene.add(gate);
+  const controller = { group: gate, y: 0, target: 0 };
+  portcullises.push(controller);
+  return controller;
+}
+function setPortcullis(controller, open) {
+  controller.target = open ? PORTCULLIS_TRAVEL : 0;
+  if (!open) controller.group.visible = true;
+}
 function doorParts(hw) {
   const key = hw.toFixed(2);
   if (doorCache.has(key)) return doorCache.get(key);
@@ -437,8 +485,7 @@ const SCONCE = [
   [new THREE.CylinderGeometry(.1, .06, .06, 8).translate(.36, .04, 0), 'iron'], // drip cup
   [new THREE.CylinderGeometry(.035, .035, .24, 8).translate(.36, .19, 0), 'wax'],
   [new THREE.ConeGeometry(.035, .12, 6).translate(.36, .37, 0), 'flame'],
-];
-function slab(shape, depth) {                // extruded shape → centred on the wall, extrusion along the through-wall axis
+];function slab(shape, depth) {                // extruded shape → centred on the wall, extrusion along the through-wall axis
   const g = shape.clone(); g.scale(1, 1, depth); g.translate(0, 0, -depth / 2); g.rotateY(Math.PI / 2);
   return g;
 }
@@ -447,6 +494,7 @@ function doorway(phi, r, t, rot, hw, depth, withSconces = true) {
   const { panel, frame } = doorParts(hw), [x, z] = polar(phi, r, t), ang = -phi + rot;
   add(slab(panel, depth), x, 0, z, mats.wall, true, ang);
   add(slab(frame, depth + .3), x, 0, z, mats.stone, true, ang);
+  buildPortcullis(x, z, ang, hw, depth);
   if (withSconces) for (const sx of [-1, 1]) sconce(x, z, ang, sx * (depth / 2 + .15), sx * (hw + 1.1), sx < 0); // one per face, on opposite sides
 }
 // Queue one sconce at world (x, z), rotated by ang; (lx, lz) = offset in that rotated frame, flip = face the other way.
@@ -658,7 +706,6 @@ part(new THREE.BoxGeometry(.2, .55, .22), -.2, .27, 0, mats.dark);
 part(new THREE.BoxGeometry(.2, .55, .22), .2, .27, 0, mats.dark);
 part(new THREE.SphereGeometry(.055, 8, 6), 0, 1.78, -.31, mats.gold);
 part(new THREE.BoxGeometry(.82, 1.15, .12), 0, 1.08, .25, M(0x241832));
-
 // ───────── Input (physical key codes: WASD works on Arabic layout) ─────────
 const START_YAW = Math.PI / 2, START_PITCH = .3, START_DIST = 7.2, CAM_MIN = 2.2, CAM_MAX = 22;
 let topView = false, topZoom = 1, topCx = 0, topCz = 0, topHalf = 20;
@@ -830,6 +877,15 @@ function animate() {
     if (Math.abs(d) < .01) resetting = false;
   }
 
+  // Smooth, silent vertical travel for every portcullis.
+  for (const gate of portcullises) {
+    gate.y += (gate.target - gate.y) * (1 - Math.exp(-dt * 2.8));
+    if (Math.abs(gate.target - gate.y) < .012) gate.y = gate.target;
+    gate.group.position.y = gate.y;
+    if (gate.target > 0 && gate.y > 6.15) gate.group.visible = false; // disappears into the overhead pocket
+    else if (gate.target === 0) gate.group.visible = true;
+  }
+
   // ambient animation + shadow frustum follows the player
   mats.rune.emissiveIntensity = 1.4 + Math.sin(t * 1.6) * .35;
   warm.intensity = 150 + Math.sin(t * 7) * 6 + Math.sin(t * 13) * 4;     // candle flicker
@@ -899,6 +955,9 @@ window.__ok = true;
 animate();
 setTimeout(() => { $('loading').style.opacity = '0'; setTimeout(() => $('loading').remove(), 550); }, 700);
 setTimeout(() => { $('hint').style.opacity = '0'; }, 8000);
+// One quiet opening/closing pass demonstrates the gate mechanism; no player input or sound.
+setTimeout(() => portcullises.forEach(g => setPortcullis(g, true)), 1400);
+setTimeout(() => portcullises.forEach(g => setPortcullis(g, false)), 5600);
 </script>
 </body>
 </html>
