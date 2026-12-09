@@ -876,18 +876,38 @@ function renderMiniMap() {
   const ratio = renderer.getPixelRatio();
   const pixelSize = Math.round(size * ratio);
 
-  // Render only the minimap-sized viewport to avoid a second full-resolution frame.
-  renderer.setScissorTest(true);
-  renderer.setViewport(0, 0, size, size);
-  renderer.setScissor(0, 0, size, size);
-  renderer.render(scene, minimapCamera);
+  // Temporarily use brighter, shadow-free lighting for map readability only.
+  const previousFog = scene.fog;
+  const previousShadows = renderer.shadowMap.enabled;
+  const previousExposure = renderer.toneMappingExposure;
+  const mapFill = new THREE.AmbientLight(0xffffff, 1.6);
+  scene.fog = null;
+  renderer.shadowMap.enabled = false;
+  renderer.toneMappingExposure = 1.8;
+  scene.add(mapFill);
 
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(
-    renderer.domElement,
-    0, renderer.domElement.height - pixelSize, pixelSize, pixelSize,
-    0, 0, canvas.width, canvas.height
-  );
+  try {
+    // Render only the minimap-sized viewport to avoid a second full-resolution frame.
+    renderer.setScissorTest(true);
+    renderer.setViewport(0, 0, size, size);
+    renderer.setScissor(0, 0, size, size);
+    renderer.render(scene, minimapCamera);
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(
+      renderer.domElement,
+      0, renderer.domElement.height - pixelSize, pixelSize, pixelSize,
+      0, 0, canvas.width, canvas.height
+    );
+  } finally {
+    scene.remove(mapFill);
+    mapFill.dispose();
+    scene.fog = previousFog;
+    renderer.shadowMap.enabled = previousShadows;
+    renderer.toneMappingExposure = previousExposure;
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, innerWidth, innerHeight);
+  }
 
   // Keep the player position legible over the live world view.
   const center = canvas.width / 2;
@@ -901,9 +921,6 @@ function renderMiniMap() {
   ctx.lineWidth = 2;
   ctx.strokeStyle = '#ffffff';
   ctx.stroke();
-
-  renderer.setScissorTest(false);
-  renderer.setViewport(0, 0, innerWidth, innerHeight);
 }
 
 const clock = new THREE.Clock();
