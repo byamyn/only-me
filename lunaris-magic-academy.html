@@ -217,8 +217,7 @@ function flushBatches() {
     b.geos.forEach(g => g.dispose());
   }
   batches.clear();
-  scene.updateMatrixWorld(true);}
-// ───────── World ─────────
+  scene.updateMatrixWorld(true);}// ───────── World ─────────
 // Helpers: box/cyl(...) queue static geometry, col(x, z, w, d) adds a collider,
 // rb(phi, r, t, ar, at, h, mat) places spoke-aligned boxes (polar coordinates).
 // Walls (mats.wall) are also used for camera collision.
@@ -418,7 +417,7 @@ function buildPortcullis(x, z, ang, hw, depth) {
   const gate = new THREE.Group();
   mount.add(gate);
   const faceX = depth / 2 + .22;
-  const iron = mats.iron;
+  const movingIron = [], movingGold = [], fixedStone = [], fixedIron = [];
   const barW = .14, barD = .14, spacing = .58;
   const count = Math.floor((hw * 2 - .34) / spacing) + 1;
   const step = (hw * 2 - .34) / Math.max(1, count - 1);
@@ -426,30 +425,27 @@ function buildPortcullis(x, z, ang, hw, depth) {
     const lateral = -hw + .17 + i * step;
     const archTop = DOOR_SPRING + Math.sqrt(Math.max(0, hw * hw - lateral * lateral)) - .12;
     const h = Math.max(1.35, archTop);
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(barW, h, barD), iron);
-    bar.position.set(faceX, h / 2, lateral);
-    bar.castShadow = true; bar.receiveShadow = true;
-    gate.add(bar);
-    // Small forged cap keeps the bars visually crisp without turning them into spearheads.
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(barW * 1.12, .12, barD * 1.12), mats.gold);
-    cap.position.set(faceX, h + .02, lateral);
-    cap.castShadow = true;
-    gate.add(cap);
+    movingIron.push(new THREE.BoxGeometry(barW, h, barD).translate(faceX, h / 2, lateral));
+    movingGold.push(new THREE.BoxGeometry(barW * 1.12, .12, barD * 1.12).translate(faceX, h + .02, lateral));
   }
-  for (const y of [.24, 1.42]) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(.18, .18, hw * 2 - .12), iron);
-    rail.position.set(faceX, y, 0); rail.castShadow = true; gate.add(rail);  }
-  // Guide channels and a compact stone-and-iron pocket above the arch.
+  for (const y of [.24, 1.42]) movingIron.push(new THREE.BoxGeometry(.18, .18, hw * 2 - .12).translate(faceX, y, 0));
+  // Fixed guide channels and overhead pocket; only the grille itself travels.
   for (const side of [-1, 1]) {
-    const guide = new THREE.Mesh(new THREE.BoxGeometry(.28, 6.35, .24), mats.stone);
-    guide.position.set(faceX, 3.17, side * (hw + .12)); guide.castShadow = true; mount.add(guide);
-    const inner = new THREE.Mesh(new THREE.BoxGeometry(.3, 6.25, .055), iron);
-    inner.position.set(faceX + .13, 3.17, side * (hw + .12)); mount.add(inner);
+    fixedStone.push(new THREE.BoxGeometry(.28, 6.35, .24).translate(faceX, 3.17, side * (hw + .12)));
+    fixedIron.push(new THREE.BoxGeometry(.3, 6.25, .055).translate(faceX + .13, 3.17, side * (hw + .12)));
   }
-  const hood = new THREE.Mesh(new THREE.BoxGeometry(.58, .72, hw * 2 + .72), mats.stone);
-  hood.position.set(faceX, 6.98, 0); hood.castShadow = true; hood.receiveShadow = true; mount.add(hood);
-  const hoodLip = new THREE.Mesh(new THREE.BoxGeometry(.64, .12, hw * 2 + .82), mats.iron);
-  hoodLip.position.set(faceX, 6.58, 0); mount.add(hoodLip);
+  fixedStone.push(new THREE.BoxGeometry(.58, .72, hw * 2 + .72).translate(faceX, 6.98, 0));
+  fixedIron.push(new THREE.BoxGeometry(.64, .12, hw * 2 + .82).translate(faceX, 6.58, 0));
+  const addMerged = (parent, geos, material, cast = true) => {
+    if (!geos.length) return;
+    const mesh = new THREE.Mesh(merge(geos), material);
+    mesh.castShadow = cast; mesh.receiveShadow = true; parent.add(mesh);
+    geos.forEach(g => g.dispose());
+  };
+  addMerged(gate, movingIron, mats.iron);
+  addMerged(gate, movingGold, mats.gold);
+  addMerged(mount, fixedStone, mats.stone);
+  addMerged(mount, fixedIron, mats.iron);
   scene.add(mount);
   const controller = { group: gate, y: 0, target: 0 };
   portcullises.push(controller);
@@ -657,8 +653,7 @@ function buildVaults() {
   // ring corridor: vault only between rooms (each room has its own ceiling), capped where it meets the room wall
   const q = Math.PI / 4, rho = (RR_IN + RR_OUT) / 2, rr = (RR_OUT - RR_IN) / 2 + .1;
   const gap = Math.atan2(RW / 2 + WALL_OFF, rho);                       // angular half-width of a room
-  for (let k = 0; k < 8; k++) {    const a0 = k * q + gap, a1 = (k + 1) * q - gap, n = Math.ceil((a1 - a0) * rho / 1.5), d = (a1 - a0) / n;
-    for (let i = 0; i < n; i++) {
+  for (let k = 0; k < 8; k++) {    const a0 = k * q + gap, a1 = (k + 1) * q - gap, n = Math.ceil((a1 - a0) * rho / 1.5), d = (a1 - a0) / n;    for (let i = 0; i < n; i++) {
       const a = a0 + (i + .5) * d, [x, z] = polar(a, rho, 0);
       add(vaultZ(rr, 2 * rho * Math.sin(d / 2) + .05), x, WALL_H, z, mats.vault, false, -a);
       if (i % 4 === 0) add(ribArch(rr - .1, false), x, WALL_H, z, mats.rib, false, -a);
