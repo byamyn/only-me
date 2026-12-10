@@ -691,7 +691,8 @@ function buildWorld() {
   mats.wax = M(0xeee0c0, { emissive: 0x663311, emissiveIntensity: .5, roughness: .6 });
   mats.flame = M(0xffd080, { emissive: 0xffa040, emissiveIntensity: 3 });
   mats.vault = mats.wall.clone(); mats.vault.side = THREE.DoubleSide;   // seen from inside
-  mats.domeGlass = M(0xffffff, { map: makeAstralGlassTexture(), emissive: 0x263c86, emissiveMap: makeAstralGlassTexture(), emissiveIntensity: .28, roughness: .2, metalness: .16, transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide });
+  const astralTexture = makeAstralGlassTexture();
+  mats.domeGlass = M(0xffffff, { map: astralTexture, emissive: 0x263c86, emissiveMap: astralTexture, emissiveIntensity: .28, roughness: .2, metalness: .16, transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide });
   mats.rib = mats.stone.clone();
   mats.carpet = M(0xffffff, { map: makeCarpetTexture(), roughness: .95 });
   buildHall();
