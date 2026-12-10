@@ -696,7 +696,7 @@ const vaultX = (r, len) => new THREE.CylinderGeometry(r, r, len, 24, 1, true, 0,
 const vaultZ = (r, len) => new THREE.CylinderGeometry(r, r, len, 24, 1, true, Math.PI / 2, Math.PI).rotateX(Math.PI / 2);
 const ribArch = (r, alongX) => { const g = new THREE.TorusGeometry(r, .2, 6, 20, Math.PI); return alongX ? g.rotateY(Math.PI / 2) : g; };
 const ROOM_RISE = 6.6;   // room vault crown above the walls (same height as before the rooms grew)
-// Room ceiling: tall ribbed vault running front-to-back, closed by gable ends, with a candle chandelier.
+// Room ceiling: tall ribbed vault running front-to-back, closed by gable ends.
 function buildRoomCeiling(phi) {
   // The vault spans the full room width but is flattened so its crown stays at the original height (ROOM_RISE).
   const ang = -phi, vr = RW / 2 + .1, sy = ROOM_RISE / vr, len = DEPTH + 2 * WALL_OFF + WALL_T, top = WALL_H + ROOM_RISE;
@@ -711,18 +711,7 @@ function buildRoomCeiling(phi) {
     [x, z] = polar(phi, RIN + .3 + (DEPTH - .6) * i / 6, 0);
     add(ribArch(vr - .1, true).scale(1, sy, 1), x, WALL_H, z, mats.rib, false, ang);
   }
-  // Keep the room vaults clear; no hanging chandeliers.
-function chandelier(x, z, ceilingY, rings) {
-  const lowY = Math.min(...rings.map(r => r[1])), chain = ceilingY - lowY;
-  add(new THREE.CylinderGeometry(.04, .04, chain, 6), x, lowY + chain / 2, z, mats.iron, false);
-  for (const [rad, y, n] of rings) {
-    add(new THREE.TorusGeometry(rad, .06, 6, 32).rotateX(Math.PI / 2), x, y, z, mats.iron, false);
-    for (let i = 0; i < n; i++) {
-      const a = i / n * Math.PI * 2, cx = x + Math.cos(a) * rad, cz = z + Math.sin(a) * rad;
-      add(new THREE.CylinderGeometry(.04, .04, .26, 6), cx, y + .16, cz, mats.wax, false);
-      add(new THREE.ConeGeometry(.04, .13, 6), cx, y + .36, cz, mats.flame, false);
-    }
-  }
+  // No hanging fixtures are used in the room ceilings.
 }
 
 // Central hall: astral glass dome with radial ribs and a central architectural boss.
