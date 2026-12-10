@@ -899,8 +899,8 @@ function buildMageTomb() {
     col(cx + Math.cos(-phi) * x - Math.sin(-phi) * z, cz + Math.sin(-phi) * x + Math.cos(-phi) * z, .9, .9, -phi);
   }
 
-  // Keep the central monument and wardens solid to the player; decorative wall glass stays non-colliding.
-  col(cx, cz, 6.65, 3.65, -phi);
+  // Match the collision footprint to the full stone bier and sarcophagus base.
+  col(cx, cz, 7.25, 3.95, -phi);
 }
 buildMageTomb();
 
@@ -999,6 +999,8 @@ function buildSpiritChamber() {
   for (const z of [-9.8, 9.8]) {
     boxPart(room, stone, -7.85, 3.65, z, .65, 7.3, .65);
     for (const y of [1.0, 6.2]) boxPart(room, silver, -7.85, y, z, .82, .12, .82);
+    const [px, pz] = polar(phi, RC - 7.85, z);
+    col(px, pz, .9, .9, -phi);
   }
 
   // Eighteen drifting motes create depth without a costly particle system.
@@ -1259,7 +1261,8 @@ function buildAlchemyHall() {
   // Wall shelving with ingredient jars, herbs and mineral samples.
   for (const z of [-9.4, 9.4]) {
     for (const y of [2.25, 4.35]) {
-      part(room, new THREE.BoxGeometry(1.15, .16, 4.8), darkWood, 5.35, y, z);
+      // Shelves run parallel to the wall: long axis along X, shallow depth along Z.
+      part(room, new THREE.BoxGeometry(4.8, .16, 1.15), darkWood, 5.35, y, z);
       for (let i = 0; i < 5; i++) {
         const x = 3.55 + i * .88;
         cyl(room, glass, x, y + .48, z, .22, .25, .78, 14);
@@ -1271,7 +1274,7 @@ function buildAlchemyHall() {
   // Keep the wall-mounted ingredient shelves solid at ground level.
   for (const z of [-9.4, 9.4]) {
     const [sx, sz] = polar(phi, RC + 5.35, z);
-    col(sx, sz, 1.25, 4.9, -phi);
+    col(sx, sz, 4.9, 1.25, -phi);
   }
 
   // Mortar and pestle, balance scales and a few labelled-looking mineral specimens.
@@ -1281,6 +1284,8 @@ function buildAlchemyHall() {
     const pestle = part(room, new THREE.CylinderGeometry(.09, .14, .62, 14), brass, x + .12, .72, z);
     pestle.rotation.z = -.45;
     orb(room, emerald, x - .18, .53, z, .11);
+    const [mx, mz] = polar(phi, RC + x, z);
+    col(mx, mz, 1.0, 1.0, -phi);
   }
   // A hanging brass balance scale near the ingredient shelves.
   cyl(room, bronze, 4.9, 5.65, 10.8, .12, .16, 1.2, 16);
@@ -1293,7 +1298,8 @@ function buildAlchemyHall() {
   // Solid collision for the central bench and large apparatus; decorative jars remain non-blocking.
   col(cx, cz, 5.0, 3.25, -phi);
   const [ax, az] = polar(phi, RC + 6.9, 0);
-  col(ax, az, 1.45, 1.65, -phi);
+  // The distillation rig's broad floor base is the true collision footprint.
+  col(ax, az, 2.45, 2.45, -phi);
 }
 buildAlchemyHall();
 
@@ -1446,6 +1452,8 @@ function buildCursedVault() {
     cyl(room, forged, x, .38, z, .42, .52, .7, 12);
     cyl(room, oldBronze, x, .78, z, .5, .42, .12, 12);
     orb(room, glow, x, 1.08, z, .22);
+    const [bx, bz] = polar(phi, RC + x, z);
+    col(bx, bz, 1.05, 1.05, -phi);
   }
 
   // Solid collision for the central plinth and large cabinet banks; keep the middle approach open.
