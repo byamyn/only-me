@@ -1124,7 +1124,7 @@ function animate() {
     if (allowed < camDist) camDist = allowed;                         // snap in (never clip)
     else camDist += (allowed - camDist) * (1 - Math.exp(-dt * 4));    // ease out
     camDesired.copy(camTarget).addScaledVector(off, camDist);
-    camera.position.lerp(camDesired, 1 - Math.exp(-dt * 12));
+    camera.position.copy(camDesired); // preserve the wall-safe raycast distance; smoothing is applied to the focus and zoom instead
     if (camera.position.y < gy + .35) camera.position.y = gy + .35;
     player.visible = camDist > 1.6;
     const lookUp = Math.max(0, -pitch) * 4;                         // tilt the view up toward the ceiling
