@@ -1229,18 +1229,28 @@ function renderMiniMap() {
     renderer.setViewport(0, 0, innerWidth, innerHeight);
   }
 
-  // Keep the player position legible over the live world view.
+  // Directional player marker: an arrow that follows the character's facing.
   const center = canvas.width / 2;
   const mapScale = center / WORLD_R;
   const px = center + player.position.x * mapScale;
   const py = center + player.position.z * mapScale;
+  const arrowSize = Math.max(6, canvas.width * .045);
+  const heading = Math.atan2(-Math.cos(player.rotation.y), -Math.sin(player.rotation.y));
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.rotate(heading + Math.PI / 2);
   ctx.beginPath();
-  ctx.arc(px, py, Math.max(3, canvas.width * .025), 0, Math.PI * 2);
+  ctx.moveTo(0, -arrowSize * 1.65);
+  ctx.lineTo(arrowSize * .82, arrowSize * .9);
+  ctx.lineTo(0, arrowSize * .48);
+  ctx.lineTo(-arrowSize * .82, arrowSize * .9);
+  ctx.closePath();
   ctx.fillStyle = '#72e7ff';
   ctx.fill();
-  ctx.lineWidth = 2;
+  ctx.lineWidth = Math.max(1.5, canvas.width * .006);
   ctx.strokeStyle = '#ffffff';
   ctx.stroke();
+  ctx.restore();
 
   // Room labels are shown only in the expanded map to keep the compact HUD uncluttered.
   if (minimapExpanded) {
