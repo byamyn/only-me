@@ -1222,10 +1222,9 @@ function buildCursedVault() {
     ring.rotation.x = Math.PI / 2;
   }
   const core = orb(room, violet, 0, 2.25, 0, .72);
-  const cage = part(room, new THREE.IcosahedronGeometry(1.28, 1), forged, 0, 2.25, 0, false);
-  cage.material = forged;
+  const cageWire = M(0x59616b, { metalness: .72, roughness: .38, wireframe: true });
+  const cage = part(room, new THREE.IcosahedronGeometry(1.28, 1), cageWire, 0, 2.25, 0, false);
   cage.scale.set(1, 1.08, 1);
-  cage.material.wireframe = true;
   for (let i = 0; i < 8; i++) {
     const a = i * Math.PI / 4;
     const p = part(room, new THREE.CylinderGeometry(.045, .045, 2.5, 8), oldBronze, Math.cos(a) * 1.1, 2.2, Math.sin(a) * 1.1, false);
