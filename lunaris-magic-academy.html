@@ -919,6 +919,120 @@ function buildMageTomb() {
 }
 buildMageTomb();
 
+// ───────── Spirit Chamber: ancestral souls and a living spirit core ─────────
+const spiritWraiths = [];
+let spiritCore = null;
+function buildSpiritChamber() {
+  const phi = ROOM_STEP;
+  const [cx, cz] = polar(phi, RC, 0);
+  const room = new THREE.Group();
+  room.position.set(cx, 0, cz);
+  room.rotation.y = -phi;
+  scene.add(room);
+
+  const obsidian = M(0x171a24, { roughness: .78, metalness: .22 });
+  const stone = M(0x343744, { roughness: .88, metalness: .12 });
+  const silver = M(0x9ba9bb, { metalness: .72, roughness: .3 });
+  const blue = M(0x65baff, { emissive: 0x287bd2, emissiveIntensity: 1.35, roughness: .22 });
+  const violet = M(0x9a72d5, { emissive: 0x57318e, emissiveIntensity: 1.1, roughness: .25 });
+
+  const part = (parent, geometry, material, x, y, z, cast = true) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = cast;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  };
+  const boxPart = (parent, material, x, y, z, w, h, d) =>
+    part(parent, new THREE.BoxGeometry(w, h, d), material, x, y, z);
+  const orb = (parent, material, x, y, z, radius) =>
+    part(parent, new THREE.SphereGeometry(radius, 20, 14), material, x, y, z);
+
+  // Central levitating soul crystal and its restrained orbital rings.
+  const dais = part(room, new THREE.CylinderGeometry(2.15, 2.45, .55, 12), obsidian, 0, .28, 0);
+  const daisTrim = part(room, new THREE.TorusGeometry(2.05, .09, 8, 64), silver, 0, .58, 0, false);
+  daisTrim.rotation.x = Math.PI / 2;
+  for (const radius of [1.35, 1.8, 2.25]) {
+    const ring = part(room, new THREE.TorusGeometry(radius, .035, 8, 64), blue, 0, .72, 0, false);
+    ring.rotation.x = Math.PI / 2;
+  }
+  const coreGroup = new THREE.Group();
+  coreGroup.position.set(0, 3.15, 0);
+  room.add(coreGroup);
+  const core = part(coreGroup, new THREE.OctahedronGeometry(1.05, 1), blue, 0, 0, 0, false);
+  core.scale.set(.82, 1.35, .82);
+  orb(coreGroup, violet, 0, 0, 0, .48);
+  const halo = part(coreGroup, new THREE.TorusGeometry(1.48, .045, 8, 72), silver, 0, 0, 0, false);
+  halo.rotation.x = Math.PI / 2.7;
+  const halo2 = part(coreGroup, new THREE.TorusGeometry(1.72, .035, 8, 72), blue, 0, 0, 0, false);
+  halo2.rotation.set(.8, .35, .2);
+  spiritCore = coreGroup;
+
+  // Four hooded stone wardens.
+  for (const [x, z, rot] of [[-9,-8,.7],[9,-8,-.7],[-9,8,-.7],[9,8,.7]]) {
+    const warden = new THREE.Group();
+    warden.position.set(x, 0, z);
+    warden.rotation.y = rot;
+    room.add(warden);
+    boxPart(warden, obsidian, 0, .38, 0, 1.75, .7, 1.75);
+    part(warden, new THREE.CylinderGeometry(.38, .62, 2.55, 8), stone, 0, 2.0, 0);
+    const hood = part(warden, new THREE.ConeGeometry(.72, 1.15, 8), obsidian, 0, 3.72, 0);
+    hood.rotation.x = Math.PI;
+    const face = part(warden, new THREE.SphereGeometry(.34, 16, 12), silver, 0, 3.0, .23);
+    face.scale.set(.78, 1.1, .5);
+    for (const ex of [-.13,.13]) orb(warden, blue, ex, 3.06, .48, .055);
+    boxPart(warden, silver, 0, 1.12, .48, .12, 1.45, .12);
+  }
+
+  // Six translucent spirits float around the core on independent paths.
+  for (let i = 0; i < 6; i++) {
+    const ghost = new THREE.Group();
+    const angle = i * Math.PI / 3;
+    const radius = 4.2 + (i % 2) * .7;
+    ghost.position.set(Math.cos(angle) * radius, 2.4 + (i % 3) * .55, Math.sin(angle) * radius);
+    room.add(ghost);
+    const veil = M(i % 2 ? 0x9c8be8 : 0x77caff, { emissive: i % 2 ? 0x50358c : 0x236ca5, emissiveIntensity: 1.05, transparent: true, opacity: .34, roughness: .18, depthWrite: false, side: THREE.DoubleSide });
+    const torso = part(ghost, new THREE.SphereGeometry(.48, 18, 14), veil, 0, .15, 0, false);
+    torso.scale.set(.72, 1.15, .52);
+    const hood = part(ghost, new THREE.ConeGeometry(.42, .82, 18), veil, 0, .68, 0, false);
+    hood.rotation.x = Math.PI;
+    const tail = part(ghost, new THREE.ConeGeometry(.34, 1.05, 16), veil, 0, -.62, 0, false);
+    tail.rotation.x = Math.PI;
+    for (const ex of [-.14,.14]) orb(ghost, blue, ex, .28, .37, .045);
+    spiritWraiths.push({ group: ghost, angle, radius, phase: i * 1.7, baseY: 2.4 + (i % 3) * .55 });
+  }
+
+  // Cold wall braziers and silver architectural accents.
+  for (const z of [-8.8, 0, 8.8]) {
+    boxPart(room, obsidian, 11.35, 3.0, z, .5, 1.25, .5);
+    const flame = orb(room, blue, 11.05, 3.85, z, .24);
+    flame.scale.set(.72, 1.55, .72);
+    const mount = part(room, new THREE.TorusGeometry(.38, .055, 8, 28), silver, 11.0, 3.2, z, false);
+    mount.rotation.y = Math.PI / 2;
+  }
+  for (const z of [-10.8, 10.8]) {
+    boxPart(room, stone, -11.15, 3.65, z, .65, 7.3, .65);
+    for (const y of [1.0, 6.2]) boxPart(room, silver, -11.15, y, z, .82, .12, .82);
+  }
+
+  // Eighteen drifting motes create depth without a costly particle system.
+  const moteMaterial = M(0x8acbff, { emissive: 0x438bd0, emissiveIntensity: 1.5, transparent: true, opacity: .78, roughness: .2 });
+  for (let i = 0; i < 18; i++) {
+    const a = i * 2.399963, radius = 2.8 + (i % 4) * .72;
+    const mote = orb(room, moteMaterial, Math.cos(a) * radius, 1.2 + (i % 5) * .72, Math.sin(a) * radius, .075 + (i % 3) * .025);
+    spiritWraiths.push({ mote, angle: a, radius, phase: i * .83, baseY: 1.2 + (i % 5) * .72 });
+  }
+
+  // Keep the central plinth and wardens solid while preserving clear lanes.
+  col(cx, cz, 4.8, 4.8, -phi);
+  for (const [x, z] of [[-9,-8],[9,-8],[-9,8],[9,8]]) {
+    const [wx, wz] = polar(phi, RC + x, z);
+    col(wx, wz, 2.0, 2.0, -phi);
+  }
+}
+buildSpiritChamber();
+
 // ───────── Observatory of Worlds: mechanical orrery and celestial instruments ─────────
 function buildWorldsObservatory() {
   const phi = 3 * ROOM_STEP;
@@ -1967,6 +2081,18 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), .04), t = clock.elapsedTime, p = player.position;
   if (timeTemplePendulum) timeTemplePendulum.rotation.z = Math.sin(t * .72) * .22;
+  if (spiritCore) { spiritCore.rotation.y = t * .32; spiritCore.rotation.z = Math.sin(t * .7) * .08; spiritCore.position.y = 3.15 + Math.sin(t * 1.15) * .16; }
+  for (const spirit of spiritWraiths) {
+    const a = spirit.angle + t * (spirit.mote ? .16 : .22);
+    const radius = spirit.radius + (spirit.mote ? Math.sin(t * 1.3 + spirit.phase) * .16 : 0);
+    if (spirit.group) {
+      spirit.group.position.set(Math.cos(a) * radius, spirit.baseY + Math.sin(t * 1.7 + spirit.phase) * .34, Math.sin(a) * radius);
+      spirit.group.rotation.y = -a + Math.PI / 2;
+      spirit.group.rotation.z = Math.sin(t * 1.1 + spirit.phase) * .07;
+    } else if (spirit.mote) {
+      spirit.mote.position.set(Math.cos(a) * radius, spirit.baseY + Math.sin(t * 2.1 + spirit.phase) * .38, Math.sin(a) * radius);
+    }
+  }
   if (clockTowerPendulum) clockTowerPendulum.rotation.z = Math.sin(t * .82) * .2;
   if (clockTowerHands.length === 2) { clockTowerHands[0].rotation.z = -.55 + Math.sin(t * .025) * .08; clockTowerHands[1].rotation.z = .72 - t * .035; }
 
