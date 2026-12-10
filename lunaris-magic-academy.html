@@ -240,7 +240,7 @@ function flushBatches() {
 // rb(phi, r, t, ar, at, h, mat) places spoke-aligned boxes (polar coordinates).
 // Walls (mats.wall) are also used for camera collision.
 // Floor: weathered flagstone, one seamless 4 m tile repeated over the whole level.
-const FLOOR_W = 124, FLOOR_D = 124, TILE_M = 4;
+const FLOOR_W = 160, FLOOR_D = 160, TILE_M = 4;
 
 function makeFloorTexture(size) {
   // Weathered flagstones: one seamless 4 m tile = 2×2 slabs of 2 m, matching the wall/dais stone.
@@ -284,14 +284,17 @@ function makeFloorTexture(size) {
 //  Hall (r = 14 m, 7.5 m walls) → 8 lancet doors every 45° → radial corridors (≈ 7.2 m wide)
 //  → a 14 × 20 m room at the end of each, neighbouring rooms linked by a 6 m ring corridor.
 //  Everything is placed in polar coordinates: phi = spoke angle, r = distance from centre, t = sideways offset.
-const HALL_R = 14, HALL_H = 7.5;
+const HALL_R = 17.5, HALL_H = 7.5;
 const DOOR_SPRING = 1.8, DOOR_RISE = 4.8;                     // every arch peaks at DOOR_SPRING + DOOR_RISE (6.6 m)
-const HALF = HALL_R * Math.sin(Math.PI / 12), WC = HALF * 2;  // corridor half / full width
-const RIN = 40, DEPTH = 14, RW = 20, RC = RIN + DEPTH / 2;     // room: inner radius, depth, width, centre radius
-const RR_IN = 44, RR_OUT = 50;                                // ring corridor radii
-const WALL_H = HALL_H, WALL_T = 1.2;                          // wall thickness ≈ pillar shaft
-const WALL_OFF = (WALL_T - .4) / 2;                           // walls grow outward so clear widths stay the same
-const WORLD_R = 60, PLAYER_R = .38, PLAYER_HEIGHT = 2.35;     // world boundary and player capsule dimensions
+const HALF = 14 * Math.sin(Math.PI / 12), WC = HALF * 2;      // preserve the existing royal-corridor width
+const CORRIDOR_START = HALL_R * Math.cos(Math.PI / 12) - .2;
+const ORIGINAL_CORRIDOR_START = 14 * Math.cos(Math.PI / 12) - .2;
+const CORRIDOR_LENGTH = (40 - ORIGINAL_CORRIDOR_START) * 1.4; // extend the main corridors by 40%
+const RIN = CORRIDOR_START + CORRIDOR_LENGTH, DEPTH = 14, RW = 20, RC = RIN + DEPTH / 2;
+const RR_IN = RIN + 4, RR_OUT = RIN + 10;
+const WALL_H = HALL_H, WALL_T = 1.2;
+const WALL_OFF = (WALL_T - .4) / 2;
+const WORLD_R = 76, PLAYER_R = .38, PLAYER_HEIGHT = 2.35;
 const ROOMS = ['برج الساعة', 'قاعة العرش', 'حجرة الأرواح', 'ضريح الساحر', 'بوابة العوالم', 'قاعة الخيميائيين', 'قبو اللعنات', 'معبد الزمن'];
 const polar = (phi, r, t) => [Math.cos(phi) * r - Math.sin(phi) * t, Math.sin(phi) * r + Math.cos(phi) * t];
 const floorGeos = [];
@@ -487,9 +490,10 @@ function sconce(x, z, ang, lx = 0, lz = 0, flip = false) {
 function buildHall() {
   floorPiece(new THREE.CircleGeometry(HALL_R + .3, 72), 0, 0, 0);
   const SEG = 48, segLen = 2 * HALL_R * Math.sin(Math.PI / SEG) + .11, q = Math.PI / 4;
-  for (let i = 0; i < SEG; i++) {                                   // curved wall, left open at the 8 doors
+  const doorHalfAngle = Math.asin((HALF - .2) / HALL_R) + Math.PI / 180;
+  for (let i = 0; i < SEG; i++) {
     const th = (i + .5) * 2 * Math.PI / SEG;
-    if (Math.abs(th - Math.round(th / q) * q) < Math.PI / 12) continue;
+    if (Math.abs(th - Math.round(th / q) * q) < doorHalfAngle) continue;
     rb(th, HALL_R + WALL_OFF, 0, WALL_T, segLen, HALL_H, mats.wall);
     rb(th, HALL_R + WALL_OFF, 0, WALL_T + .25, segLen, .14, mats.gold, HALL_H - .1, false); // gold cornice
   }
@@ -504,7 +508,7 @@ function buildHall() {
 }
 
 function buildSpoke(k) {
-  const phi = k * Math.PI / 4, r0 = HALL_R * Math.cos(Math.PI / 12) - .2, len = RIN - r0, tw = RW / 2;
+  const phi = k * Math.PI / 4, r0 = CORRIDOR_START, len = CORRIDOR_LENGTH, tw = RW / 2;
   // corridor from the hall to the room
   floorPiece(new THREE.PlaneGeometry(len + .6, WC + .8), phi, r0 + len / 2, 0);
   for (const s of [-1, 1]) rb(phi, r0 + len / 2, s * (HALF + WALL_OFF), len, WALL_T, WALL_H, mats.wall);
@@ -546,7 +550,7 @@ function buildTorches() {
   const q = Math.PI / 4;
   for (let k = 0; k < 8; k++) {
     const phi = k * q;
-    for (const [s, r] of [[-1, 22], [1, 31]]) torch(phi, r, s * HALF, -phi + s * Math.PI / 2);         // radial corridor, staggered
+    for (const [s, fraction] of [[-1, .32], [1, .72]]) torch(phi, CORRIDOR_START + CORRIDOR_LENGTH * fraction, s * HALF, -phi + s * Math.PI / 2); // staggered along the extended corridor
     for (const t of [-5, 5]) torch(phi, RIN + DEPTH, t, -phi + Math.PI);                                                     // room back wall
     const a = phi + q / 2;                                                                            // ring corridor, between rooms
     torch(a, RR_OUT, 0, -a + Math.PI);
@@ -632,7 +636,7 @@ function buildHallDome() {
 
 function buildVaults() {
   buildHallDome();
-  const r0 = HALL_R * Math.cos(Math.PI / 12) - .2, len = RIN - r0, vr = HALF + .1;
+  const r0 = CORRIDOR_START, len = CORRIDOR_LENGTH, vr = HALF + .1;
   for (let k = 0; k < 8; k++) {                                            // radial corridors
     const phi = k * Math.PI / 4, ang = -phi;
     let [x, z] = polar(phi, r0 + len / 2, 0);
