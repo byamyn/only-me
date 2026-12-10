@@ -669,10 +669,11 @@ function torch(phi, r, t, ang) {
 function buildTorches() {
   const q = Math.PI / 4;
   for (let k = 0; k < 8; k++) {
-    if (k === 1) continue; // no torches remain in the removed corridor or room
     const phi = k * q;
-    for (const [s, fraction] of [[-1, .32], [1, .72]]) torch(phi, CORRIDOR_START + CORRIDOR_LENGTH * fraction, s * HALF, -phi + s * Math.PI / 2); // staggered along the extended corridor
-    for (const t of [-6.25, 6.25]) torch(phi, RIN + DEPTH, t, -phi + Math.PI);                                                     // room back wall
+    if (k !== 1) {
+      for (const [s, fraction] of [[-1, .32], [1, .72]]) torch(phi, CORRIDOR_START + CORRIDOR_LENGTH * fraction, s * HALF, -phi + s * Math.PI / 2); // radial corridor
+      for (const t of [-6.25, 6.25]) torch(phi, RIN + DEPTH, t, -phi + Math.PI);                                                     // room back wall
+    }
     const a = phi + q / 2;                                                                            // ring corridor, between rooms
     torch(a, RR_OUT, 0, -a + Math.PI);
   }
