@@ -525,9 +525,49 @@ function pillar(x, z, y0, h, r) {
 }
 
 function buildDais() {
-  for (const [r, h] of DAIS) cyl(0, h / 2, 0, r, r, h, mats.stone, 48);
-  const top = new THREE.Mesh(new THREE.CircleGeometry(DAIS_R, 64).rotateX(-Math.PI / 2), mats.stone);
-  top.position.y = DAIS_TOP + .008; top.receiveShadow = true; top.updateMatrix(); top.matrixAutoUpdate = false; scene.add(top);
+  // Three existing stone levels retain their original dimensions and walkable heights.
+  for (const [r, h] of DAIS) cyl(0, h / 2, 0, r, r, h, mats.stone, 64);
+
+  // Dark, irregular chips and hairline breaks interrupt the otherwise perfect circular edges.
+  const chipMaterial = M(0x3b3025, { map: mats.stone.map, roughness: 1 });
+  const brokenStone = M(0x88745b, { map: mats.stone.map, roughness: .98 });
+  for (let level = 0; level < DAIS.length; level++) {
+    const [radius, height] = DAIS[level];
+    const damageCount = 13 + level * 2;
+    for (let i = 0; i < damageCount; i++) {
+      const angle = i * Math.PI * 2 / damageCount + level * .19;
+      const width = .09 + (i % 3) * .035;
+      const crack = new THREE.Shape();
+      crack.moveTo(-width, -.025);
+      crack.lineTo(-width * .2, .015);
+      crack.lineTo(width * .72, -.045);
+      crack.lineTo(width * .55, -.13 - (i % 2) * .045);
+      crack.lineTo(-width * .65, -.18);
+      crack.closePath();
+      const crackGeometry = new THREE.ShapeGeometry(crack);
+      crackGeometry.rotateX(-Math.PI / 2);
+      const [cx, cz] = polar(angle, radius - .035, 0);
+      add(crackGeometry, cx, height + .012, cz, chipMaterial, false, -angle - Math.PI / 2);
+
+      // Small detached-looking stone fragments make the damaged rim read in silhouette.
+      if (i % 3 === 0) {
+        const fragment = new THREE.DodecahedronGeometry(.075 + (i % 2) * .018, 0);
+        fragment.scale(1.15, .42, .72);
+        const [fx, fz] = polar(angle + .035, radius - .015, 0);
+        add(fragment, fx, height - .025, fz, brokenStone, true);
+      }
+    }
+  }
+
+  const top = new THREE.Mesh(
+    new THREE.CircleGeometry(DAIS_R, 96).rotateX(-Math.PI / 2),
+    mats.stone
+  );
+  top.position.y = DAIS_TOP + .008;
+  top.receiveShadow = true;
+  top.updateMatrix();
+  top.matrixAutoUpdate = false;
+  scene.add(top);
 }
 
 // ───────── Doors: round-arched stone doorway with a protruding voussoir frame and candle sconces ─────────
@@ -632,24 +672,179 @@ function sconce(x, z, ang, lx = 0, lz = 0, flip = false) {
 
 function buildHall() {
   floorPiece(new THREE.CircleGeometry(HALL_R + .3, 72), 0, 0, 0);
+
   const SEG = 56, segLen = 2 * HALL_R * Math.sin(Math.PI / SEG) + .11, q = ROOM_STEP;
   const doorHalfAngle = Math.asin((HALF - .2) / HALL_R) + Math.PI / 180;
   for (let i = 0; i < SEG; i++) {
     const th = (i + .5) * 2 * Math.PI / SEG;
     if (Math.abs(th - Math.round(th / q) * q) < doorHalfAngle) continue;
     rb(th, HALL_R + WALL_OFF, 0, WALL_T, segLen, HALL_H, mats.wall);
-    rb(th, HALL_R + WALL_OFF, 0, WALL_T + .25, segLen, .14, mats.gold, HALL_H - .1, false); // gold cornice
+    rb(th, HALL_R + WALL_OFF, 0, WALL_T + .25, segLen, .14, mats.gold, HALL_H - .1, false);
   }
-  const rdIn = Math.sqrt((HALL_R - .2) ** 2 - HALF * HALF), rdOut = Math.sqrt((HALL_R - .2 + WALL_T) ** 2 - HALF * HALF);
+
+  const rdIn = Math.sqrt((HALL_R - .2) ** 2 - HALF * HALF);
+  const rdOut = Math.sqrt((HALL_R - .2 + WALL_T) ** 2 - HALF * HALF);
+  const pillarRadius = HALL_R - 1.1;
+  const bannerGeometries = [];
+  const bannerTrimGeometries = [];
+  const sootGeometries = [];
+  const dustGeometries = [];
+  const wornPathGeometries = [];
+
+  // Worn stone paths from the seven entrances toward the raised council dais.
+  const pathMaterial = M(0xc0b092, {
+    map: mats.stone.map, roughness: .98, transparent: true,
+    opacity: .23, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1
+  });
   for (let k = 0; k < ROOM_COUNT; k++) {
     const phi = k * q;
-    doorway(phi, (rdIn + rdOut) / 2, 0, 0, HALF - .2, rdOut - rdIn + .2, false); // hall wall: no candles
-    const [x, z] = polar(phi + q / 2, HALL_R - 1.1, 0);            // stone pillar between doors
-    pillar(x, z, 0, HALL_H, .6);
+    const path = new THREE.PlaneGeometry(1.35, 4.9);
+    path.rotateX(-Math.PI / 2);
+    path.rotateY(-phi - Math.PI / 2);
+    const [px, pz] = polar(phi, 14.55, 0);
+    path.translate(px, .026, pz);
+    wornPathGeometries.push(path);
   }
+  const wornPaths = new THREE.Mesh(merge(wornPathGeometries), pathMaterial);
+  wornPaths.receiveShadow = true;
+  scene.add(wornPaths);
+
+  // Aged textile used by the seven banners; texture remains deliberately muted.
+  const [clothCanvas, clothCtx] = makeCanvas(256);
+  const clothBase = clothCtx.createLinearGradient(0, 0, 256, 256);
+  clothBase.addColorStop(0, '#70504a');
+  clothBase.addColorStop(.48, '#503b39');
+  clothBase.addColorStop(1, '#342a2a');
+  clothCtx.fillStyle = clothBase;
+  clothCtx.fillRect(0, 0, 256, 256);
+  const clothRandom = seededRandom(781);
+  for (let i = 0; i < 1700; i++) {
+    const shade = clothRandom() > .5 ? 'rgba(220,190,150,.055)' : 'rgba(12,8,8,.09)';
+    clothCtx.fillStyle = shade;
+    clothCtx.fillRect(clothRandom() * 256, clothRandom() * 256, 1 + clothRandom() * 2, 1 + clothRandom() * 5);
+  }
+  clothCtx.strokeStyle = 'rgba(190,151,105,.28)';
+  clothCtx.lineWidth = 2;
+  clothCtx.strokeRect(12, 12, 232, 232);
+  const bannerMaterial = M(0xb0a0a0, {
+    map: canvasTexture(clothCanvas, { aniso: 4 }),
+    roughness: .99, side: THREE.DoubleSide
+  });
+
+  // Soot is a translucent stain on the stone above each pillar-mounted sconce.
+  const [sootCanvas, sootCtx] = makeCanvas(128);
+  const sootGradient = sootCtx.createRadialGradient(64, 81, 5, 64, 64, 63);
+  sootGradient.addColorStop(0, 'rgba(12,9,7,.72)');
+  sootGradient.addColorStop(.34, 'rgba(20,15,12,.44)');
+  sootGradient.addColorStop(.72, 'rgba(24,18,14,.16)');
+  sootGradient.addColorStop(1, 'rgba(20,15,12,0)');
+  sootCtx.fillStyle = sootGradient;
+  sootCtx.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 90; i++) {
+    sootCtx.fillStyle = 'rgba(13,10,8,' + (clothRandom() * .12) + ')';
+    sootCtx.beginPath();
+    sootCtx.arc(clothRandom() * 128, clothRandom() * 128, 1 + clothRandom() * 5, 0, Math.PI * 2);
+    sootCtx.fill();
+  }
+  const sootMaterial = new THREE.MeshBasicMaterial({
+    map: canvasTexture(sootCanvas), transparent: true, opacity: .82,
+    depthWrite: false, side: THREE.DoubleSide, toneMapped: false
+  });
+
+  for (let k = 0; k < ROOM_COUNT; k++) {
+    const phi = k * q;
+    doorway(phi, (rdIn + rdOut) / 2, 0, 0, HALF - .2, rdOut - rdIn + .2, false);
+
+    const pillarPhi = phi + q / 2;
+    const [px, pz] = polar(pillarPhi, pillarRadius, 0);
+    pillar(px, pz, 0, HALL_H, .6);
+
+    // One existing-style sconce per column; no additional light source is created.
+    const sideOffset = .28;
+    const surfaceR = pillarRadius - Math.sqrt(.6 * .6 - sideOffset * sideOffset) - .012;
+    const [sconceX, sconceZ] = polar(pillarPhi, surfaceR, -sideOffset);
+    sconce(sconceX, sconceZ, Math.PI - pillarPhi);
+
+    // Smoke stain directly above the flame, facing into the hall.
+    const [stainX, stainZ] = polar(pillarPhi, surfaceR - .008, -sideOffset);
+    const soot = new THREE.PlaneGeometry(.7, .92);
+    soot.rotateY(-pillarPhi - Math.PI / 2);
+    soot.translate(stainX, 4.55, stainZ);
+    sootGeometries.push(soot);
+
+    // A narrow, worn banner hangs from the inward face of each intermediate column.
+    const flagOffset = sideOffset;
+    const [flagX, flagZ] = polar(pillarPhi, surfaceR - .01, flagOffset);
+    const flagShape = new THREE.Shape();
+    flagShape.moveTo(-.32, 2.16);
+    flagShape.lineTo(.32, 2.16);
+    flagShape.lineTo(.32, .23);
+    flagShape.lineTo(.19, .15);
+    flagShape.lineTo(.08, .34);
+    flagShape.lineTo(-.015, .06);
+    flagShape.lineTo(-.16, .28);
+    flagShape.lineTo(-.32, .13);
+    flagShape.closePath();
+    const flag = new THREE.ShapeGeometry(flagShape, 8);
+    flag.rotateY(-pillarPhi - Math.PI / 2);
+    flag.translate(flagX, 3.12, flagZ);
+    bannerGeometries.push(flag);
+
+    // Rod, edge stitching, and a small academy crest are merged into one trim mesh.
+    const flagAngle = -pillarPhi - Math.PI / 2;
+    const rod = new THREE.CylinderGeometry(.032, .032, .88, 8);
+    rod.rotateZ(Math.PI / 2).rotateY(flagAngle).translate(flagX, 5.31, flagZ);
+    bannerTrimGeometries.push(rod);
+    for (const edgeX of [-.29, .29]) {
+      const edge = new THREE.BoxGeometry(.018, 1.82, .018);
+      edge.rotateY(flagAngle).translate(
+        flagX + Math.cos(flagAngle) * edgeX,
+        4.16,
+        flagZ - Math.sin(flagAngle) * edgeX
+      );
+      bannerTrimGeometries.push(edge);
+    }
+    const crest = new THREE.TorusGeometry(.105, .014, 5, 20);
+    crest.rotateY(flagAngle).translate(flagX, 4.72, flagZ + .022);
+    bannerTrimGeometries.push(crest);
+    const crestCore = new THREE.OctahedronGeometry(.075, 0);
+    crestCore.rotateY(flagAngle).translate(flagX, 4.72, flagZ + .025);
+    bannerTrimGeometries.push(crestCore);
+
+    // Dust gathers at both lower corners where the wall meets each doorway.
+    for (const side of [-1, 1]) {
+      const [dx, dz] = polar(phi, HALL_R - .72, side * (HALF - .42));
+      for (let n = 0; n < 3; n++) {
+        const pile = new THREE.SphereGeometry(.12 + n * .018, 8, 6);
+        pile.scale(1.25, .22 + n * .025, .8);
+        pile.translate(
+          dx + side * (n * .11),
+          .035 + n * .006,
+          dz - side * (n * .06)
+        );
+        dustGeometries.push(pile);
+      }
+    }
+  }
+
+  const sootMesh = new THREE.Mesh(merge(sootGeometries), sootMaterial);
+  sootMesh.renderOrder = 2;
+  scene.add(sootMesh);
+  const banners = new THREE.Mesh(merge(bannerGeometries), bannerMaterial);
+  banners.castShadow = true;
+  banners.receiveShadow = true;
+  scene.add(banners);
+  const bannerTrim = new THREE.Mesh(merge(bannerTrimGeometries), mats.gold);
+  bannerTrim.castShadow = true;
+  scene.add(bannerTrim);
+  const wallDust = new THREE.Mesh(merge(dustGeometries), M(0x45392d, {
+    map: mats.stone.map, roughness: 1
+  }));
+  wallDust.receiveShadow = true;
+  scene.add(wallDust);
+
   buildDais();
 }
-
 function buildSpoke(k) {
   const phi = k * ROOM_STEP, r0 = CORRIDOR_START, len = CORRIDOR_LENGTH, tw = RW / 2;
   // corridor from the hall to the room
@@ -744,21 +939,46 @@ function buildRoomCeiling(phi) {
 const DOME_SQUASH = .75;                    // dome height = HALL_R × this
 function buildHallDome() {
   const R = HALL_R + .3, top = HALL_H + R * DOME_SQUASH;
-  add(new THREE.SphereGeometry(R, 64, 32, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, DOME_SQUASH, 1), 0, HALL_H, 0, mats.domeGlass, false);
+  add(
+    new THREE.SphereGeometry(R, 64, 32, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, DOME_SQUASH, 1),
+    0, HALL_H, 0, mats.domeGlass, false
+  );
+
+  // Existing segmented stone ribs and bronze inlay rings preserve the astral dome.
   for (let k = 0; k < ROOM_COUNT; k++) {
-    const g = new THREE.TorusGeometry(R - .2, .25, 6, 24, ROOM_STEP).scale(1, DOME_SQUASH, 1).rotateY(-(k + .5) * ROOM_STEP);
+    const g = new THREE.TorusGeometry(R - .2, .25, 6, 24, ROOM_STEP)
+      .scale(1, DOME_SQUASH, 1)
+      .rotateY(-(k + .5) * ROOM_STEP);
     add(g, 0, HALL_H, 0, mats.rib, false);
   }
-
-  // Three restrained bronze-gold inlay rings follow the existing dome curvature.
-  // They enrich the ceiling without replacing or intersecting its existing ribs.
   for (const radius of [11.4, 8.5, 5.4]) {
     const surfaceY = HALL_H + Math.sqrt(R * R - radius * radius) * DOME_SQUASH;
     const ring = new THREE.TorusGeometry(radius, .045, 6, 96).rotateX(Math.PI / 2);
     add(ring, 0, surfaceY - .035, 0, mats.gold, false);
   }
 
-  add(new THREE.SphereGeometry(.7, 12, 8), 0, top - .3, 0, mats.rib, false);                     // central boss
+  // Gothic radial ribs follow the curvature from the crown down to the springing line.
+  for (let k = 0; k < ROOM_COUNT; k++) {
+    const angle = k * ROOM_STEP + ROOM_STEP / 2;
+    const points = [];
+    for (let j = 0; j <= 24; j++) {
+      const r = R * j / 24;
+      const y = HALL_H + Math.sqrt(Math.max(0, R * R - r * r)) * DOME_SQUASH - .045;
+      points.push(new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r));
+    }
+    const curve = new THREE.CatmullRomCurve3(points);
+    add(new THREE.TubeGeometry(curve, 32, .038, 6, false), 0, 0, 0, mats.rib, false);
+
+    const bossRadius = R * .72;
+    const bossY = HALL_H + Math.sqrt(R * R - bossRadius * bossRadius) * DOME_SQUASH - .075;
+    const boss = new THREE.SphereGeometry(.075, 8, 6);
+    const [bx, bz] = polar(angle, bossRadius, 0);
+    add(boss, bx, bossY, bz, mats.gold, false);
+  }
+
+  // A restrained carved keystone anchors the seven radial ribs.
+  add(new THREE.TorusGeometry(.78, .045, 8, 48), 0, top - .38, 0, mats.gold, false);
+  add(new THREE.SphereGeometry(.58, 16, 10), 0, top - .3, 0, mats.rib, false);
 }
 
 function buildVaults() {
@@ -1833,93 +2053,248 @@ const councilFlames = [];
 function buildCouncilTable() {
   const table = new THREE.Group();
   table.position.y = DAIS_TOP;
+
   const stoneMap = mats.stone.map;
   const stoneNormal = makeHeightNormalMap(stoneMap.image, 3.4);
-  const stone = M(0xffffff, { map: stoneMap, normalMap: stoneNormal, bumpMap: stoneNormal, bumpScale: .035, roughness: .94 });
+  const stone = M(0xffffff, {
+    map: stoneMap, normalMap: stoneNormal, bumpMap: stoneNormal,
+    bumpScale: .035, roughness: .94
+  });
   const bronze = M(0x80603a, { metalness: .78, roughness: .28 });
   const oakMap = makeCouncilTableTopTexture();
   const oakNormal = makeHeightNormalMap(oakMap.image, 2.8);
-  const oak = M(0xffffff, { map: oakMap, normalMap: oakNormal, bumpMap: oakNormal, bumpScale: .022, metalness: .04, roughness: .58 });
-  const topMat = M(0xffffff, { map: oakMap, normalMap: oakNormal, bumpMap: oakNormal, bumpScale: .018, roughness: .62 });
+  const oak = M(0xffffff, {
+    map: oakMap, normalMap: oakNormal, bumpMap: oakNormal,
+    bumpScale: .022, metalness: .04, roughness: .58
+  });
+  const topMat = M(0xffffff, {
+    map: oakMap, normalMap: oakNormal, bumpMap: oakNormal,
+    bumpScale: .018, roughness: .62
+  });
+  const parchment = M(0xd8c59f, { roughness: .96 });
+  const ink = M(0x211a16, { roughness: .86 });
+  const leather = M(0x38252a, { roughness: .84 });
+  const wax = mats.wax || M(0xe5d5b5, { roughness: .86 });
+  const candleFlame = mats.flame || M(0xffc36c, {
+    emissive: 0xff8a32, emissiveIntensity: 2, roughness: .3
+  });
 
-  const addPart = (geometry, material, y, cast = true) => {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.y = y;
-    mesh.castShadow = cast;
-    mesh.receiveShadow = true;
-    table.add(mesh);
-    return mesh;
+  // Build each material bucket into one mesh instead of creating a draw call per detail.
+  const tableBuckets = new Map();
+  const addTablePart = (geometry, material, x, y, z, rx = 0, ry = 0, rz = 0, scale = null) => {
+    if (rx) geometry.rotateX(rx);
+    if (ry) geometry.rotateY(ry);
+    if (rz) geometry.rotateZ(rz);
+    if (scale) geometry.scale(scale[0], scale[1], scale[2]);
+    geometry.translate(x, y, z);
+    if (!tableBuckets.has(material.uuid)) tableBuckets.set(material.uuid, { material, geos: [] });
+    tableBuckets.get(material.uuid).geos.push(geometry);
   };
 
-  // Broad flared stone foot with stepped, bevel-like transitions.
-  addPart(new THREE.CylinderGeometry(1.5, 1.62, .22, 64, 1), stone, .11);
-  addPart(new THREE.CylinderGeometry(1.12, 1.48, .13, 64), bronze, .285, false);
-  addPart(new THREE.CylinderGeometry(.82, 1.08, .78, 64, 1), stone, .735);
-  addPart(new THREE.CylinderGeometry(.91, .91, .075, 64), bronze, 1.13, false);
-  addPart(new THREE.CylinderGeometry(1.22, 1.22, .16, 64), stone, 1.235);
+  // The tabletop is now 0.85 m above the platform, with a shorter, proportionate pedestal.
+  addTablePart(new THREE.CylinderGeometry(1.48, 1.6, .18, 64), stone, 0, .09, 0);
+  addTablePart(new THREE.CylinderGeometry(1.12, 1.42, .12, 64), bronze, 0, .24, 0);
+  addTablePart(new THREE.CylinderGeometry(.76, 1.02, .38, 64), stone, 0, .49, 0);
+  addTablePart(new THREE.CylinderGeometry(.9, .9, .07, 64), bronze, 0, .69, 0);
+  addTablePart(new THREE.CylinderGeometry(2.98, 2.98, .17, 96), oak, 0, .765, 0);
+  addTablePart(new THREE.CircleGeometry(2.91, 96), topMat, 0, .854, 0, -Math.PI / 2);
+  addTablePart(new THREE.TorusGeometry(2.96, .055, 10, 96), bronze, 0, .846, 0, -Math.PI / 2);
+  addTablePart(new THREE.TorusGeometry(2.72, .018, 6, 96), bronze, 0, .856, 0, -Math.PI / 2);
 
-  // Fine vertical fluting gives the central support a carved, architectural profile.
+  // Carved fluting and small bronze studs articulate the pedestal and table rim.
   for (let i = 0; i < 16; i++) {
     const a = i * Math.PI * 2 / 16;
-    const flute = addPart(new THREE.CylinderGeometry(.026, .034, .58, 8), bronze, .73, false);
-    flute.position.x = Math.cos(a) * .91;
-    flute.position.z = Math.sin(a) * .91;
+    const flute = new THREE.CylinderGeometry(.022, .03, .29, 8);
+    addTablePart(flute, bronze, Math.cos(a) * .86, .49, Math.sin(a) * .86);
+  }
+  for (let i = 0; i < 14; i++) {
+    const a = i * Math.PI * 2 / 14;
+    addTablePart(
+      new THREE.SphereGeometry(.034, 8, 6), bronze,
+      Math.cos(a) * 2.83, .856, Math.sin(a) * 2.83
+    );
   }
 
-  // Thick oak slab, softened by layered bronze edging and a physically textured upper face.
-  addPart(new THREE.CylinderGeometry(2.98, 2.98, .34, 96, 1), oak, 1.43);
-  const top = addPart(new THREE.CircleGeometry(2.91, 96), topMat, 1.605, false);
-  top.rotation.x = -Math.PI / 2;
-  const outerRim = addPart(new THREE.TorusGeometry(2.96, .065, 12, 96), bronze, 1.585, false);
-  outerRim.rotation.x = Math.PI / 2;
-  const innerRim = addPart(new THREE.TorusGeometry(2.72, .024, 8, 96), bronze, 1.608, false);
-  innerRim.rotation.x = Math.PI / 2;
-
-  // Small engraved brass studs and a restrained set of scholarly objects.
-  for (let i = 0; i < 12; i++) {
-    const a = i * Math.PI * 2 / 12;
-    const stud = addPart(new THREE.SphereGeometry(.045, 10, 8), bronze, 1.61, false);
-    stud.position.set(Math.cos(a) * 2.82, 1.61, Math.sin(a) * 2.82);
-  }
-  const bookLeather = M(0x38252a, { color: 0x38252a, roughness: .82 });
-  const bookPages = M(0xc5b38d, { roughness: .94 });
-  const addBook = (x, z, angle, scale = 1) => {
-    const book = new THREE.Group();
-    book.position.set(x, 1.64, z);
-    book.rotation.y = angle;
-    book.scale.setScalar(scale);
-    const pages = new THREE.Mesh(new THREE.BoxGeometry(.76, .12, .52), bookPages);
-    pages.position.y = .07; pages.castShadow = true; pages.receiveShadow = true; book.add(pages);
-    const cover = new THREE.Mesh(new THREE.BoxGeometry(.8, .055, .56), bookLeather);
-    cover.position.y = .145; cover.castShadow = true; book.add(cover);
-    const spine = new THREE.Mesh(new THREE.BoxGeometry(.09, .17, .56), bronze);
-    spine.position.set(-.355, .09, 0); book.add(spine);
-    for (const xEdge of [-.27, .27]) {
-      const clasp = new THREE.Mesh(new THREE.BoxGeometry(.025, .025, .13), bronze);
-      clasp.position.set(xEdge, .18, 0); book.add(clasp);
-    }
-    table.add(book);
-  };
-  addBook(-1.78, -1.42, -.22, .9);
-  addBook(1.72, -1.5, .18, .88);
-  addBook(1.78, 1.35, -.35, .82);
-
-  // Three wax candles in low brass holders; compact flames remain below eye level.
-  const candleWax = M(0xe5d5b5, { roughness: .84, emissive: 0x211306, emissiveIntensity: .12 });
-  const candleFlame = M(0xffc36c, { emissive: 0xff8a32, emissiveIntensity: 2.1, roughness: .28 });
+  // Three old candles with puddled wax and irregular drips.
   const candlePositions = [[-1.95, 1.35], [-2.2, .85], [2.18, .88]];
-  for (const [x, z] of candlePositions) {
-    const holder = addPart(new THREE.CylinderGeometry(.16, .2, .07, 20), bronze, 1.67, false);
-    holder.position.x = x; holder.position.z = z;
-    const wax = addPart(new THREE.CylinderGeometry(.075, .09, .34, 16), candleWax, 1.86, true);
-    wax.position.x = x; wax.position.z = z;
-    const flame = addPart(new THREE.SphereGeometry(.075, 12, 10), candleFlame, 2.075, false);
-    flame.position.x = x; flame.position.z = z;
-    flame.userData.baseY = 2.075;
+  for (let i = 0; i < candlePositions.length; i++) {
+    const [x, z] = candlePositions[i];
+    addTablePart(new THREE.CylinderGeometry(.16, .18, .025, 18), bronze, x, .872, z);
+    addTablePart(new THREE.CylinderGeometry(.14, .15, .025, 18), wax, x, .884, z);
+    addTablePart(new THREE.CylinderGeometry(.068, .078, .24, 14), wax, x, 1.015, z);
+    const dripAngles = [-.8, .3, 1.55 + i * .16];
+    for (const a of dripAngles) {
+      const drip = new THREE.SphereGeometry(.032, 8, 6);
+      addTablePart(
+        drip, wax,
+        x + Math.cos(a) * .068, .91 + (a < 0 ? .015 : 0), z + Math.sin(a) * .068,
+        0, 0, 0, [.82, 1.8, .82]
+      );
+    }
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(.047, .13, 7), candleFlame);
+    flame.position.set(x, 1.205, z);
+    flame.castShadow = false;
+    flame.userData.baseY = 1.205;
+    table.add(flame);
     councilFlames.push(flame);
   }
 
+  // An open, slightly skewed book: covers, separate leaves, spine, and faint ink rules.
+  const bookX = .45, bookZ = -.18, bookAngle = .24;
+  addTablePart(new THREE.BoxGeometry(.84, .045, .58), leather, bookX, .895, bookZ, 0, bookAngle);
+  addTablePart(new THREE.BoxGeometry(.38, .016, .53), parchment, bookX - .205, .927, bookZ, 0, bookAngle, -.025);
+  addTablePart(new THREE.BoxGeometry(.38, .016, .53), parchment, bookX + .205, .927, bookZ, 0, bookAngle, .025);
+  addTablePart(new THREE.BoxGeometry(.065, .11, .59), bronze, bookX, .94, bookZ, 0, bookAngle);
+  for (let page = -1; page <= 1; page += 2) {
+    for (let row = 0; row < 6; row++) {
+      const line = new THREE.BoxGeometry(.24, .0025, .003);
+      addTablePart(
+        line, ink,
+        bookX + page * .205, .939, bookZ - .19 + row * .065,
+        0, bookAngle
+      );
+    }
+  }
+
+  // Two loose parchment scrolls, one unrolled with its ends curling upward.
+  const scrollX = -1.12, scrollZ = -.38, scrollAngle = -.42;
+  addTablePart(new THREE.BoxGeometry(.66, .012, .29), parchment, scrollX, .88, scrollZ, 0, scrollAngle);
+  for (const side of [-1, 1]) {
+    const roll = new THREE.CylinderGeometry(.047, .047, .34, 12);
+    addTablePart(roll, parchment, scrollX + side * .29, .925, scrollZ, 0, 0, Math.PI / 2);
+    const endCap = new THREE.CylinderGeometry(.055, .055, .022, 12);
+    addTablePart(endCap, bronze, scrollX + side * .29, .925, scrollZ, 0, 0, Math.PI / 2);
+  }
+  const secondScroll = new THREE.CylinderGeometry(.052, .052, .58, 12);
+  addTablePart(secondScroll, parchment, 1.28, .91, -.82, 0, -.34, Math.PI / 2);
+
+  // Ink pot and quill laid diagonally across the parchment.
+  const inkPotProfile = [
+    new THREE.Vector2(0, 0), new THREE.Vector2(.055, 0),
+    new THREE.Vector2(.075, .035), new THREE.Vector2(.07, .13),
+    new THREE.Vector2(.045, .16), new THREE.Vector2(.04, .19),
+    new THREE.Vector2(.03, .205), new THREE.Vector2(0, .205)
+  ];
+  addTablePart(new THREE.LatheGeometry(inkPotProfile, 12), mats.dark, -1.02, .88, .48);
+  addTablePart(new THREE.CylinderGeometry(.045, .045, .025, 12), bronze, -1.02, 1.09, .48);
+  const quillShape = new THREE.Shape();
+  quillShape.moveTo(-.23, 0);
+  quillShape.quadraticCurveTo(-.02, .09, .24, .015);
+  quillShape.quadraticCurveTo(.02, -.075, -.23, 0);
+  const feather = new THREE.ShapeGeometry(quillShape);
+  feather.rotateX(-Math.PI / 2);
+  feather.rotateY(.62);
+  feather.translate(-.48, .91, .58);
+  if (!tableBuckets.has(parchment.uuid)) tableBuckets.set(parchment.uuid, { material: parchment, geos: [] });
+  tableBuckets.get(parchment.uuid).geos.push(feather);
+  const quillShaft = new THREE.CylinderGeometry(.008, .012, .48, 6);
+  addTablePart(quillShaft, bronze, -.48, .92, .58, 0, .62, Math.PI / 2);
+
+  // Merge the council table by material to keep the prop affordable on mobile.
+  for (const bucket of tableBuckets.values()) {
+    const mesh = new THREE.Mesh(merge(bucket.geos), bucket.material);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    table.add(mesh);
+  }
   scene.add(table);
+
+  // Seven individually varied high-backed chairs face the centre, one on each doorway axis.
+  const chairRadius = 5.15;
+  const chairWood = oak;
+  const chairBronze = bronze;
+  const chairCushions = [
+    M(0x493039, { roughness: .97 }),
+    M(0x343c36, { roughness: .97 }),
+    M(0x34394a, { roughness: .97 })
+  ];
+  const chairBuckets = new Map();
+  const addChairPart = (geometry, material, cx, cz, yaw, lx, ly, lz, rx = 0, ry = 0, rz = 0) => {
+    if (rx) geometry.rotateX(rx);
+    if (ry) geometry.rotateY(ry);
+    if (rz) geometry.rotateZ(rz);
+    geometry.translate(lx, ly, lz);
+    geometry.rotateY(yaw);
+    geometry.translate(cx, DAIS_TOP, cz);
+    if (!chairBuckets.has(material.uuid)) chairBuckets.set(material.uuid, { material, geos: [] });
+    chairBuckets.get(material.uuid).geos.push(geometry);
+  };
+
+  for (let i = 0; i < ROOM_COUNT; i++) {
+    const angle = i * ROOM_STEP;
+    const [cx, cz] = polar(angle, chairRadius, 0);
+    const yaw = Math.atan2(-cx, -cz); // local +Z faces inward toward the council table
+    const variation = (i % 3) * .045;
+    const seatMaterial = chairCushions[i % chairCushions.length];
+
+    // Four tapered legs, a framed seat, and a worn upholstered cushion at 0.47 m.
+    for (const lx of [-.32, .32]) {
+      for (const lz of [-.29, .29]) {
+        addChairPart(new THREE.CylinderGeometry(.045, .067, .39, 8), chairWood, cx, cz, yaw, lx, .195, lz);
+        addChairPart(new THREE.SphereGeometry(.052, 8, 6), chairBronze, cx, cz, yaw, lx, .39, lz);
+      }
+    }
+    addChairPart(new THREE.BoxGeometry(.84, .13, .78), chairWood, cx, cz, yaw, 0, .34, 0);
+    addChairPart(new THREE.BoxGeometry(.74, .07, .68), seatMaterial, cx, cz, yaw, 0, .435, .015);
+
+    // Tall rear panel with a pointed, monastery-inspired crown and carved uprights.
+    const backShape = new THREE.Shape();
+    backShape.moveTo(-.31, 0);
+    backShape.lineTo(-.31, .67);
+    backShape.quadraticCurveTo(-.31, .9, -.12, .96);
+    backShape.lineTo(0, 1.04 + variation);
+    backShape.lineTo(.12, .96);
+    backShape.quadraticCurveTo(.31, .9, .31, .67);
+    backShape.lineTo(.31, 0);
+    backShape.closePath();
+    addChairPart(
+      new THREE.ExtrudeGeometry(backShape, {
+        depth: .075, bevelEnabled: true, bevelSegments: 1,
+        steps: 1, bevelSize: .012, bevelThickness: .012, curveSegments: 6
+      }),
+      chairWood, cx, cz, yaw, 0, .51, -.36
+    );
+    for (const lx of [-.37, .37]) {
+      addChairPart(new THREE.BoxGeometry(.085, 1.05 + variation, .12), chairWood, cx, cz, yaw, lx, 1.045 + variation / 2, -.36);
+      addChairPart(new THREE.SphereGeometry(.075, 10, 8), chairBronze, cx, cz, yaw, lx, 1.59 + variation, -.36);
+      addChairPart(new THREE.BoxGeometry(.12, .08, .16), chairBronze, cx, cz, yaw, lx, 1.47 + variation, -.36);
+    }
+
+    // Short arm supports and broad, comfortable wooden arm caps.
+    for (const lx of [-.44, .44]) {
+      addChairPart(new THREE.BoxGeometry(.085, .28, .1), chairWood, cx, cz, yaw, lx, .66, -.015);
+      addChairPart(new THREE.BoxGeometry(.13, .075, .72), chairWood, cx, cz, yaw, lx, .81, -.015);
+    }
+
+    // Each chair carries a subtly different crest carved into its back panel.
+    if (i % 3 === 0) {
+      addChairPart(new THREE.TorusGeometry(.14, .018, 6, 24), chairBronze, cx, cz, yaw, 0, 1.18, -.275);
+      addChairPart(new THREE.OctahedronGeometry(.075, 0), chairBronze, cx, cz, yaw, 0, 1.18, -.255);
+    } else if (i % 3 === 1) {
+      const diamond = new THREE.Shape();
+      diamond.moveTo(0, .15);
+      diamond.lineTo(.11, 0);
+      diamond.lineTo(0, -.15);
+      diamond.lineTo(-.11, 0);
+      diamond.closePath();
+      addChairPart(new THREE.ShapeGeometry(diamond), chairBronze, cx, cz, yaw, 0, 1.18, -.275);
+      addChairPart(new THREE.BoxGeometry(.025, .31, .025), chairBronze, cx, cz, yaw, 0, 1.18, -.255);
+    } else {
+      addChairPart(new THREE.BoxGeometry(.24, .035, .025), chairBronze, cx, cz, yaw, 0, 1.18, -.275);
+      addChairPart(new THREE.BoxGeometry(.035, .24, .025), chairBronze, cx, cz, yaw, 0, 1.18, -.275);
+      addChairPart(new THREE.SphereGeometry(.055, 8, 6), chairBronze, cx, cz, yaw, 0, 1.18, -.255);
+    }
+
+    // The oriented footprint prevents walking through any of the seven chairs.
+    col(cx, cz, 1.02, 1.2, yaw);
+  }
+
+  for (const bucket of chairBuckets.values()) {
+    const mesh = new THREE.Mesh(merge(bucket.geos), bucket.material);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+  }
 }
 buildCouncilTable();
 
