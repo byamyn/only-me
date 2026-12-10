@@ -409,7 +409,7 @@ const RR_IN = RIN + 5.5, RR_OUT = RIN + 11.5; // shift the ring outward while pr
 const WALL_H = HALL_H, WALL_T = 1.2;
 const WALL_OFF = (WALL_T - .4) / 2;
 const WORLD_R = 78, PLAYER_R = .38, PLAYER_HEIGHT = 2.35; // include the expanded room corners in movement and minimap bounds
-const ROOMS = ['برج الساعة', 'قاعة العرش', 'حجرة الأرواح', 'ضريح الساحر', 'بوابة العوالم', 'قاعة الخيميائيين', 'قبو اللعنات', 'معبد الزمن'];
+const ROOMS = ['برج الساعة', null, 'حجرة الأرواح', 'ضريح الساحر', 'بوابة العوالم', 'قاعة الخيميائيين', 'قبو اللعنات', 'معبد الزمن'];
 const polar = (phi, r, t) => [Math.cos(phi) * r - Math.sin(phi) * t, Math.sin(phi) * r + Math.cos(phi) * t];
 const floorGeos = [];
 
@@ -624,6 +624,7 @@ function buildHall() {
 }
 
 function buildSpoke(k) {
+  if (k === 1) return; // Throne Hall and its radial corridor have been removed.
   const phi = k * Math.PI / 4, r0 = CORRIDOR_START, len = CORRIDOR_LENGTH, tw = RW / 2;
   // corridor from the hall to the room
   floorPiece(new THREE.PlaneGeometry(len + .6, WC + .8), phi, r0 + len / 2, 0);
@@ -654,6 +655,9 @@ function buildRing() {
       const a = k * q + gap, b = (k + 1) * q - gap, n = Math.ceil((b - a) * rho / 1.5), d = (b - a) / n;
       for (let i = 0; i < n; i++) rb(a + (i + .5) * d, rho, 0, WALL_T, 2 * rho * Math.sin(d / 2) + .12, WALL_H, mats.wall);
     }
+    // Close the former Throne Hall opening so the ring remains a continuous wall.
+    const a = q - gap, b = q + gap, n = Math.ceil((b - a) * rho / 1.5), d = (b - a) / n;
+    for (let i = 0; i < n; i++) rb(a + (i + .5) * d, rho, 0, WALL_T, 2 * rho * Math.sin(d / 2) + .12, WALL_H, mats.wall);
   }
 }
 
@@ -665,6 +669,7 @@ function torch(phi, r, t, ang) {
 function buildTorches() {
   const q = Math.PI / 4;
   for (let k = 0; k < 8; k++) {
+    if (k === 1) continue; // no torches remain in the removed corridor or room
     const phi = k * q;
     for (const [s, fraction] of [[-1, .32], [1, .72]]) torch(phi, CORRIDOR_START + CORRIDOR_LENGTH * fraction, s * HALF, -phi + s * Math.PI / 2); // staggered along the extended corridor
     for (const t of [-6.25, 6.25]) torch(phi, RIN + DEPTH, t, -phi + Math.PI);                                                     // room back wall
@@ -753,6 +758,7 @@ function buildVaults() {
   buildHallDome();
   const r0 = CORRIDOR_START, len = CORRIDOR_LENGTH, vr = HALF + .1;
   for (let k = 0; k < 8; k++) {                                            // radial corridors
+    if (k === 1) continue; // Throne Hall corridor removed
     const phi = k * Math.PI / 4, ang = -phi;
     let [x, z] = polar(phi, r0 + len / 2, 0);
     add(vaultX(vr, len), x, WALL_H, z, mats.vault, false, ang);
@@ -763,7 +769,7 @@ function buildVaults() {
     [x, z] = polar(phi, r0 + len / 2, 0);
     add(cg, x, .02, z, mats.carpet, false, ang);
   }
-  for (let k = 0; k < 8; k++) buildRoomCeiling(k * Math.PI / 4);
+  for (let k = 0; k < 8; k++) if (k !== 1) buildRoomCeiling(k * Math.PI / 4);
   // ring corridor: vault only between rooms (each room has its own ceiling), capped where it meets the room wall
   const q = Math.PI / 4, rho = (RR_IN + RR_OUT) / 2, rr = (RR_OUT - RR_IN) / 2 + .1;
   const gap = Math.atan2(RW / 2 + WALL_OFF, rho);                       // angular half-width of a room
@@ -776,6 +782,17 @@ function buildVaults() {
       const [x, z] = polar(a, rho, 0);
       add(new THREE.CircleGeometry(rr, 24, 0, Math.PI), x, WALL_H, z, mats.vault, false, -a);
     }
+  }
+  // Preserve the covered ring passage where the former Throne Hall entrance was sealed.
+  const a0 = q - gap, a1 = q + gap, n = Math.ceil((a1 - a0) * rho / 1.5), d = (a1 - a0) / n;
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (i + .5) * d, [x, z] = polar(a, rho, 0);
+    add(vaultZ(rr, 2 * rho * Math.sin(d / 2) + .05), x, WALL_H, z, mats.vault, false, -a);
+    if (i % 4 === 0) add(ribArch(rr - .1, false), x, WALL_H, z, mats.rib, false, -a);
+  }
+  for (const a of [a0, a1]) {
+    const [x, z] = polar(a, rho, 0);
+    add(new THREE.CircleGeometry(rr, 24, 0, Math.PI), x, WALL_H, z, mats.vault, false, -a);
   }
 }
 
@@ -1142,7 +1159,7 @@ function updateRoomLabel() {
     name = 'الممرات الملكية';
     for (let k = 0; k < 8; k++) {
       const phi = k * Math.PI / 4, r = p.x * Math.cos(phi) + p.z * Math.sin(phi), t = -p.x * Math.sin(phi) + p.z * Math.cos(phi);
-      if (r > RIN && r < RIN + DEPTH && Math.abs(t) < RW / 2) { name = ROOMS[k]; break; }
+      if (ROOMS[k] && r > RIN && r < RIN + DEPTH && Math.abs(t) < RW / 2) { name = ROOMS[k]; break; }
     }
   }
   if (roomEl.textContent !== name) roomEl.textContent = name;
@@ -1237,7 +1254,7 @@ function renderMiniMap() {
     label('المجلس', 0, 0);
     for (let k = 0; k < ROOMS.length; k++) {
       const [x, z] = polar(k * Math.PI / 4, RC, 0);
-      label(ROOMS[k], x, z);
+      if (ROOMS[k]) label(ROOMS[k], x, z);
     }
   }
 }
