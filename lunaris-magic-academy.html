@@ -1363,7 +1363,7 @@ function buildClockTower() {
   // The main royal dial is mounted on the far wall, with its face directed into the chamber.
   const dialGroup = new THREE.Group();
   dialGroup.position.set(8.18,5.15,0);
-  dialGroup.rotation.z = Math.PI/2;
+  dialGroup.rotation.y = -Math.PI/2;
   room.add(dialGroup);
   const backing=cylinder(dialGroup,iron,0,0,0,3.45,.38,64); backing.rotation.x=Math.PI/2;
   const face=mesh(dialGroup,new THREE.CircleGeometry(3.18,64),dial,0,0,.22,false);
