@@ -970,7 +970,7 @@ function buildSpiritChamber() {
   spiritCore = coreGroup;
 
   // Four hooded stone wardens.
-  for (const [x, z, rot] of [[-9,-8,.7],[9,-8,-.7],[-9,8,-.7],[9,8,.7]]) {
+  for (const [x, z, rot] of [[-6.5,-8.8,.7],[6.5,-8.8,-.7],[-6.5,8.8,-.7],[6.5,8.8,.7]]) {
     const warden = new THREE.Group();
     warden.position.set(x, 0, z);
     warden.rotation.y = rot;
@@ -978,7 +978,6 @@ function buildSpiritChamber() {
     boxPart(warden, obsidian, 0, .38, 0, 1.75, .7, 1.75);
     part(warden, new THREE.CylinderGeometry(.38, .62, 2.55, 8), stone, 0, 2.0, 0);
     const hood = part(warden, new THREE.ConeGeometry(.72, 1.15, 8), obsidian, 0, 3.72, 0);
-    hood.rotation.x = Math.PI;
     const face = part(warden, new THREE.SphereGeometry(.34, 16, 12), silver, 0, 3.0, .23);
     face.scale.set(.78, 1.1, .5);
     for (const ex of [-.13,.13]) orb(warden, blue, ex, 3.06, .48, .055);
@@ -995,8 +994,7 @@ function buildSpiritChamber() {
     const veil = M(i % 2 ? 0x9c8be8 : 0x77caff, { emissive: i % 2 ? 0x50358c : 0x236ca5, emissiveIntensity: 1.05, transparent: true, opacity: .34, roughness: .18, depthWrite: false, side: THREE.DoubleSide });
     const torso = part(ghost, new THREE.SphereGeometry(.48, 18, 14), veil, 0, .15, 0, false);
     torso.scale.set(.72, 1.15, .52);
-    const hood = part(ghost, new THREE.ConeGeometry(.42, .82, 18), veil, 0, .68, 0, false);
-    hood.rotation.x = Math.PI;
+    part(ghost, new THREE.ConeGeometry(.42, .82, 18), veil, 0, .68, 0, false);
     const tail = part(ghost, new THREE.ConeGeometry(.34, 1.05, 16), veil, 0, -.62, 0, false);
     tail.rotation.x = Math.PI;
     for (const ex of [-.14,.14]) orb(ghost, blue, ex, .28, .37, .045);
@@ -1004,16 +1002,17 @@ function buildSpiritChamber() {
   }
 
   // Cold wall braziers and silver architectural accents.
-  for (const z of [-8.8, 0, 8.8]) {
-    boxPart(room, obsidian, 11.35, 3.0, z, .5, 1.25, .5);
-    const flame = orb(room, blue, 11.05, 3.85, z, .24);
-    flame.scale.set(.72, 1.55, .72);
-    const mount = part(room, new THREE.TorusGeometry(.38, .055, 8, 28), silver, 11.0, 3.2, z, false);
-    mount.rotation.y = Math.PI / 2;
+  for (const z of [-11.95, 11.95]) {
+    for (const x of [-5.6, 0, 5.6]) {
+      boxPart(room, obsidian, x, 3.0, z, .5, 1.25, .5);
+      const flame = orb(room, blue, x, 3.85, z, .24);
+      flame.scale.set(.72, 1.55, .72);
+      part(room, new THREE.TorusGeometry(.38, .055, 8, 28), silver, x, 3.2, z, false);
+    }
   }
-  for (const z of [-10.8, 10.8]) {
-    boxPart(room, stone, -11.15, 3.65, z, .65, 7.3, .65);
-    for (const y of [1.0, 6.2]) boxPart(room, silver, -11.15, y, z, .82, .12, .82);
+  for (const z of [-9.8, 9.8]) {
+    boxPart(room, stone, -7.85, 3.65, z, .65, 7.3, .65);
+    for (const y of [1.0, 6.2]) boxPart(room, silver, -7.85, y, z, .82, .12, .82);
   }
 
   // Eighteen drifting motes create depth without a costly particle system.
@@ -1540,8 +1539,8 @@ function buildClockTower() {
   bell(0,6.85,5.0,.58);
 
   // Gothic piers, bronze collars and narrow vertical accents reinforce the tower scale.
-  for(const x of [-10.2,10.2]){
-    for(const z of [-6.6,6.6]){
+  for(const x of [-6.6,6.6]){
+    for(const z of [-10.2,10.2]){
       box(room,stone,x,3.9,z,1.15,7.8,1.15);
       box(room,iron,x,1.0,z,1.34,.28,1.34);
       box(room,bronze,x,6.65,z,1.3,.18,1.3);
@@ -1561,7 +1560,7 @@ function buildClockTower() {
   }
   // Collision around the small central base and the four architectural piers.
   col(cx,cz,1.9,1.9,0);
-  for(const [x,z] of [[-10.2,-6.6],[-10.2,6.6],[10.2,-6.6],[10.2,6.6]]){
+  for(const [x,z] of [[-6.6,-10.2],[-6.6,10.2],[6.6,-10.2],[6.6,10.2]]){
     const [wx,wz]=polar(phi,RC+x,z); col(wx,wz,1.35,1.35,0);
   }
 }
