@@ -1923,6 +1923,31 @@ function buildCouncilTable() {
 }
 buildCouncilTable();
 
+// Fine dust motes catch the warm light above the central council dais.
+const councilDustCount = coarse ? 46 : 92;
+const councilDustPositions = new Float32Array(councilDustCount * 3);
+const councilDustBase = [];
+let dustSeed = 9031;
+const dustRandom = () => ((dustSeed = dustSeed * 16807 % 2147483647) - 1) / 2147483646;
+for (let i = 0; i < councilDustCount; i++) {
+  const a = dustRandom() * Math.PI * 2, r = 2.8 + dustRandom() * 7.2;
+  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  const y = 1.2 + dustRandom() * 4.8, phase = dustRandom() * Math.PI * 2;
+  councilDustBase.push({ x, y, z, phase, drift: .08 + dustRandom() * .16 });
+  councilDustPositions[i * 3] = x;
+  councilDustPositions[i * 3 + 1] = y;
+  councilDustPositions[i * 3 + 2] = z;
+}
+const councilDustGeometry = new THREE.BufferGeometry();
+councilDustGeometry.setAttribute('position', new THREE.BufferAttribute(councilDustPositions, 3));
+const councilDustMaterial = new THREE.PointsMaterial({
+  color: 0xe9d6ad, size: coarse ? .045 : .055, transparent: true,
+  opacity: .34, depthWrite: false, sizeAttenuation: true
+});
+const councilDust = new THREE.Points(councilDustGeometry, councilDustMaterial);
+councilDust.frustumCulled = false;
+scene.add(councilDust);
+
 // ───────── Player: apprentice mage (faces -Z at rotation 0) ─────────
 const player = new THREE.Group();
 player.position.set(0, DAIS_TOP, 5.25); // spawn clear of the central council table
@@ -2206,6 +2231,14 @@ let minimapElapsed = 0;
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), .04), t = clock.elapsedTime, p = player.position;
+  const dustAttribute = councilDustGeometry.attributes.position;
+  for (let i = 0; i < councilDustCount; i++) {
+    const d = councilDustBase[i], j = i * 3;
+    dustAttribute.array[j] = d.x + Math.sin(t * .22 + d.phase) * d.drift;
+    dustAttribute.array[j + 1] = d.y + Math.sin(t * .55 + d.phase) * .34;
+    dustAttribute.array[j + 2] = d.z + Math.cos(t * .19 + d.phase) * d.drift;
+  }
+  dustAttribute.needsUpdate = true;
   for (let i = 0; i < councilFlames.length; i++) {
     const flame = councilFlames[i];
     flame.scale.set(.9 + Math.sin(t * 13 + i) * .08, 1 + Math.sin(t * 17 + i * 2) * .16, .9 + Math.cos(t * 11 + i) * .07);
