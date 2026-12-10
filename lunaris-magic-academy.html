@@ -409,7 +409,7 @@ function buildPortcullis(x, z, ang, hw, depth) {
   const step = clearWidth / (count - 1);
   for (let i = 0; i < count; i++) {
     const lateral = -hw + edgeInset + i * step;
-    const archTop = Math.min(DOOR_SPRING + DOOR_RISE, HALL_H - .55) - .12 - (DOOR_RISE - Math.sqrt(Math.max(0, hw * hw - lateral * lateral)));
+    const archTop = Math.min(DOOR_SPRING + DOOR_RISE, HALL_H - .55) - hw + Math.sqrt(Math.max(0, hw * hw - lateral * lateral)) - .12;
     const h = Math.max(1.35, archTop);
     movingIron.push(new THREE.BoxGeometry(barW, h, barD).translate(faceX, h / 2, lateral));
     movingGold.push(new THREE.BoxGeometry(barW * 1.12, .12, barD * 1.12).translate(faceX, h + .02, lateral));
