@@ -1366,7 +1366,7 @@ function buildSpiritChamber() {
   reflection.material.depthWrite = false;
   reflection.scale.set(core.scale.x, -.14, core.scale.z);
   reflection.position.set(0, .57, 0);
-  reflection.renderOrder = 2;
+  reflection.renderOrder = 1;
   room.add(reflection);
   reflection.onBeforeRender = () => {
     reflection.position.x = coreGroup.position.x;
@@ -1380,7 +1380,7 @@ function buildSpiritChamber() {
   const waterMat = M(0x101a27, { map: waterTexture, transparent: true, opacity: .26, roughness: .22, metalness: .18, depthWrite: false, side: THREE.DoubleSide });
   const water = part(room, new THREE.CircleGeometry(4.35, 64), waterMat, 0, .69, 0, false);
   water.rotation.x = -Math.PI / 2;
-  water.renderOrder = 1;
+  water.renderOrder = 2;
   water.onBeforeRender = () => {
     const t = performance.now() * .000025;
     waterTexture.offset.set(Math.sin(t) * .009, Math.cos(t * .73) * .007);
@@ -1609,32 +1609,36 @@ function buildSpiritChamber() {
   const driedPetals = new THREE.InstancedMesh(new THREE.SphereGeometry(.12, 7, 5), M(0x78665d, { roughness: 1 }), 18);
   const foldedNotes = new THREE.InstancedMesh(new THREE.BoxGeometry(.3, .025, .2), M(0x9a8b72, { roughness: .98 }), 6);
   const candlePlaces = [
-    [-1.15,-2.62],[-.96,-2.52],[-1.32,-2.48],
+    [-.92,-1.68],[-.73,-1.72],[-1.08,-1.58],
     [2.62,-.88],[2.48,-1.02],[2.73,-1.12],
-    [1.12,2.62],[.94,2.52],[1.31,2.48],
+    [.92,1.68],[.73,1.72],[1.08,1.58],
     [-2.62,.9],[-2.48,1.05],[-2.74,1.14]
   ];
   const flowerPlaces = [
-    [-.72,-2.27],[-.58,-2.34],[-.84,-2.39],[-.66,-2.48],
+    [-.62,-1.42],[-.48,-1.5],[-.76,-1.54],[-.58,-1.62],
     [2.25,-.56],[2.32,-.72],[2.4,-.48],
-    [.72,2.28],[.58,2.36],[.86,2.4],
+    [.62,1.42],[.48,1.5],[.76,1.54],
     [-2.28,.62],[-2.38,.78],[-2.42,.48],
     [-1.7,1.95],[1.8,-1.9],[-1.9,-1.8],[1.8,1.9],[0,2.82]
   ];
   candlePlaces.forEach(([x,z],i) => {
-    dummy.position.set(x, .19 + (i % 3) * .015, z);
+    const onStep = Math.hypot(x, z) < 2.1;
+    dummy.position.set(x, (onStep ? .85 : .19) + (i % 3) * .015, z);
     dummy.rotation.set(0, i * .47, (i % 2 ? .04 : -.03));
     dummy.scale.set(1, .82 + (i % 3) * .12, 1); dummy.updateMatrix();
     candles.setMatrixAt(i, dummy.matrix);
   });
   flowerPlaces.forEach(([x,z],i) => {
-    dummy.position.set(x, .08 + (i % 3) * .012, z);
+    const onStep = Math.hypot(x, z) < 2.1;
+    const onStep = Math.hypot(x, z) < 2.1;
+    dummy.position.set(x, (onStep ? .75 : .08) + (i % 3) * .012, z);
     dummy.rotation.set(.1, i * 1.13, .18); dummy.scale.set(1, .8 + (i % 4) * .12, 1);
     dummy.updateMatrix(); driedPetals.setMatrixAt(i, dummy.matrix);
   });
-  const notePlaces = [[-1.62,-2.18],[2.18,-1.48],[1.58,2.18],[-2.18,1.5],[2.0,1.65],[-2.0,-1.7]];
+  const notePlaces = [[-1.42,-1.28],[2.18,-1.48],[1.42,1.28],[-2.18,1.5],[2.0,1.65],[-2.0,-1.7]];
   notePlaces.forEach(([x,z],i) => {
-    dummy.position.set(x,.075,z); dummy.rotation.set(0, i * .92, .08 * (i % 2 ? 1 : -1));
+    const onStep = Math.hypot(x, z) < 2.1;
+    dummy.position.set(x, onStep ? .73 : .075, z); dummy.rotation.set(0, i * .92, .08 * (i % 2 ? 1 : -1));
     dummy.scale.set(1,1,1); dummy.updateMatrix(); foldedNotes.setMatrixAt(i,dummy.matrix);
   });
   candles.instanceMatrix.needsUpdate = true;
