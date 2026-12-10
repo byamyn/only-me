@@ -399,7 +399,7 @@ function makeFloorTexture(size) {
 //  → a 14 × 20 m room at the end of each, neighbouring rooms linked by a 6 m ring corridor.
 //  Everything is placed in polar coordinates: phi = spoke angle, r = distance from centre, t = sideways offset.
 const HALL_R = 17.5, HALL_H = 7.5;
-const DOOR_SPRING = 1.8, DOOR_RISE = 4.8;                     // every arch peaks at DOOR_SPRING + DOOR_RISE (6.6 m)
+const DOOR_SPRING = 1.8, DOOR_RISE = 4.8;                     // doorway height reference (6.6 m)
 const HALF = 14 * Math.sin(Math.PI / 12), WC = HALF * 2;      // preserve the existing royal-corridor width
 const CORRIDOR_START = HALL_R * Math.cos(Math.PI / 12) - .2;
 const ORIGINAL_CORRIDOR_START = 14 * Math.cos(Math.PI / 12) - .2;
@@ -503,8 +503,8 @@ function buildDais() {
   top.position.y = DAIS_TOP + .008; top.receiveShadow = true; top.updateMatrix(); top.matrixAutoUpdate = false; scene.add(top);
 }
 
-// ───────── Doors: round-arched stone doorway with a protruding voussoir frame and candle sconces ─────────
-// Local axes: x = through the wall, y = up, z = across the opening. Every arch peaks at DOOR_SPRING + DOOR_RISE.
+// ───────── Doors: straight stone doorway with a horizontal lintel and candle sconces ─────────
+// Local axes: x = through the wall, y = up, z = across the opening. Door openings have a flat horizontal top.
 const doorCache = new Map();
 const portcullises = []; // independent moving iron gates; kept out of static geometry batches
 const PORTCULLIS_TRAVEL = 6.85;
@@ -523,8 +523,8 @@ function buildPortcullis(x, z, ang, hw, depth) {
   const step = clearWidth / (count - 1);
   for (let i = 0; i < count; i++) {
     const lateral = -hw + edgeInset + i * step;
-    const archTop = Math.min(DOOR_SPRING + DOOR_RISE, HALL_H - .55) - hw + Math.sqrt(Math.max(0, hw * hw - lateral * lateral)) - .12;
-    const h = Math.max(1.35, archTop);
+    const doorTop = Math.min(DOOR_SPRING + DOOR_RISE, HALL_H - .55) - .12;
+    const h = doorTop;
     movingIron.push(new THREE.BoxGeometry(barW, h, barD).translate(faceX, h / 2, lateral));
     movingGold.push(new THREE.BoxGeometry(barW * 1.12, .12, barD * 1.12).translate(faceX, h + .02, lateral));
   }
@@ -562,19 +562,31 @@ function setPortcullis(controller, open) {
 function doorParts(hw) {
   const key = hw.toFixed(2);
   if (doorCache.has(key)) return doorCache.get(key);
-  const archTop = Math.min(DOOR_SPRING + DOOR_RISE, HALL_H - .55);
-  const hs = archTop - hw, jamb = .45, ow = hw + jamb + .22, fo = hw + jamb; // consistent jamb reveal and safe clearance below the wall crown
-  const panel = new THREE.Shape();                                         // wall above the opening, arch cut out
-  panel.moveTo(-ow, hs); panel.lineTo(-hw, hs);
-  panel.absarc(0, hs, hw, Math.PI, 0, true);
-  panel.lineTo(ow, hs); panel.lineTo(ow, HALL_H); panel.lineTo(-ow, HALL_H); panel.closePath();
-  const frame = new THREE.Shape();                                         // jambs + arch ring of dressed stone
-  frame.moveTo(-fo, 0); frame.lineTo(-fo, hs);
-  frame.absarc(0, hs, fo, Math.PI, 0, true);
-  frame.lineTo(fo, 0); frame.lineTo(hw, 0); frame.lineTo(hw, hs);
-  frame.absarc(0, hs, hw, 0, Math.PI, false);
-  frame.lineTo(-hw, 0); frame.closePath();
-  const ex = sh => new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false, curveSegments: 20 });
+  const doorTop = Math.min(DOOR_SPRING + DOOR_RISE, HALL_H - .55);
+  const jamb = .45, ow = hw + jamb + .22, fo = hw + jamb, header = .48;
+  const panel = new THREE.Shape(); // flat wall section above a rectangular doorway opening
+  panel.moveTo(-ow, doorTop);
+  panel.lineTo(-hw, doorTop);
+  panel.lineTo(-hw, 0);
+  panel.lineTo(hw, 0);
+  panel.lineTo(hw, doorTop);
+  panel.lineTo(ow, doorTop);
+  panel.lineTo(ow, HALL_H);
+  panel.lineTo(-ow, HALL_H);
+  panel.closePath();
+
+  const frame = new THREE.Shape(); // straight jambs and a horizontal stone lintel; no arch
+  frame.moveTo(-fo, 0);
+  frame.lineTo(-fo, doorTop + header);
+  frame.lineTo(fo, doorTop + header);
+  frame.lineTo(fo, 0);
+  frame.lineTo(hw, 0);
+  frame.lineTo(hw, doorTop);
+  frame.lineTo(-hw, doorTop);
+  frame.lineTo(-hw, 0);
+  frame.closePath();
+
+  const ex = sh => new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false, curveSegments: 1 });
   const parts = { panel: ex(panel), frame: ex(frame) };
   doorCache.set(key, parts);
   return parts;
