@@ -394,22 +394,22 @@ function makeFloorTexture(size) {
   return canvasTexture(c, { repeat: [1, 1], aniso: 8 }); // UVs are world-space (x / TILE_M, z / TILE_M)
 }
 
-// ───────── Radial layout: round central hall, 8 spokes, 8 rooms, outer ring corridor ─────────
-//  Hall (r = 14 m, 7.5 m walls) → 8 lancet doors every 45° → radial corridors (≈ 7.2 m wide)
-//  → a 14 × 20 m room at the end of each, neighbouring rooms linked by a 6 m ring corridor.
-//  Everything is placed in polar coordinates: phi = spoke angle, r = distance from centre, t = sideways offset.
-const HALL_R = 17.5, HALL_H = 7.5;
-const DOOR_SPRING = 1.8, DOOR_RISE = 4.8;                     // every arch peaks at DOOR_SPRING + DOOR_RISE (6.6 m)
-const HALF = 14 * Math.sin(Math.PI / 12), WC = HALF * 2;      // preserve the existing royal-corridor width
-const CORRIDOR_START = HALL_R * Math.cos(Math.PI / 12) - .2;
-const ORIGINAL_CORRIDOR_START = 14 * Math.cos(Math.PI / 12) - .2;
-const CORRIDOR_LENGTH = (40 - ORIGINAL_CORRIDOR_START) * 1.05; // compact the radial layout while keeping corridors slightly longer than their original length
-const RIN = CORRIDOR_START + CORRIDOR_LENGTH, DEPTH = 17.5, RW = 25, RC = RIN + DEPTH / 2; // preserve the expanded room dimensions
+// ───────── Radial layout: seven evenly spaced rooms around the central hall ─────────
+ // Seven radial corridors connect the council hall to seven rooms; a continuous outer ring links them.
+ // All room and corridor positions share one angular step, keeping doors, walls and ceilings aligned.
+ const ROOM_COUNT = 7, ROOM_STEP = Math.PI * 2 / ROOM_COUNT;
+ const HALL_R = 17.5, HALL_H = 7.5;
+ const DOOR_SPRING = 1.8, DOOR_RISE = 4.8;
+ const HALF = HALL_R * Math.sin(Math.PI / ROOM_COUNT) - .2, WC = HALF * 2;
+ const CORRIDOR_START = HALL_R * Math.cos(Math.PI / ROOM_COUNT) - .2;
+ const ORIGINAL_CORRIDOR_START = 14 * Math.cos(Math.PI / ROOM_COUNT) - .2;
+ const CORRIDOR_LENGTH = (40 - ORIGINAL_CORRIDOR_START) * 1.05;
+ const RIN = CORRIDOR_START + CORRIDOR_LENGTH, DEPTH = 17.5, RW = 25, RC = RIN + DEPTH / 2;
 const RR_IN = RIN + 5.5, RR_OUT = RIN + 11.5; // shift the ring outward while preserving its original 6 m width and ceiling height
 const WALL_H = HALL_H, WALL_T = 1.2;
 const WALL_OFF = (WALL_T - .4) / 2;
 const WORLD_R = 71, PLAYER_R = .38, PLAYER_HEIGHT = 2.35; // fit the compacted layout while clearing the outer room corners
-const ROOMS = ['برج الساعة', null, 'حجرة الأرواح', 'ضريح الساحر', 'بوابة العوالم', 'قاعة الخيميائيين', 'قبو اللعنات', 'معبد الزمن'];
+const ROOMS = ['برج الساعة', 'حجرة الأرواح', 'ضريح الساحر', 'بوابة العوالم', 'قاعة الخيميائيين', 'قبو اللعنات', 'معبد الزمن'];
 const polar = (phi, r, t) => [Math.cos(phi) * r - Math.sin(phi) * t, Math.sin(phi) * r + Math.cos(phi) * t];
 const floorGeos = [];
 
@@ -605,7 +605,7 @@ function sconce(x, z, ang, lx = 0, lz = 0, flip = false) {
 
 function buildHall() {
   floorPiece(new THREE.CircleGeometry(HALL_R + .3, 72), 0, 0, 0);
-  const SEG = 48, segLen = 2 * HALL_R * Math.sin(Math.PI / SEG) + .11, q = Math.PI / 4;
+  const SEG = 56, segLen = 2 * HALL_R * Math.sin(Math.PI / SEG) + .11, q = ROOM_STEP;
   const doorHalfAngle = Math.asin((HALF - .2) / HALL_R) + Math.PI / 180;
   for (let i = 0; i < SEG; i++) {
     const th = (i + .5) * 2 * Math.PI / SEG;
@@ -614,7 +614,7 @@ function buildHall() {
     rb(th, HALL_R + WALL_OFF, 0, WALL_T + .25, segLen, .14, mats.gold, HALL_H - .1, false); // gold cornice
   }
   const rdIn = Math.sqrt((HALL_R - .2) ** 2 - HALF * HALF), rdOut = Math.sqrt((HALL_R - .2 + WALL_T) ** 2 - HALF * HALF);
-  for (let k = 0; k < 8; k++) {
+  for (let k = 0; k < ROOM_COUNT; k++) {
     const phi = k * q;
     doorway(phi, (rdIn + rdOut) / 2, 0, 0, HALF - .2, rdOut - rdIn + .2, false); // hall wall: no candles
     const [x, z] = polar(phi + q / 2, HALL_R - 1.1, 0);            // stone pillar between doors
@@ -624,8 +624,7 @@ function buildHall() {
 }
 
 function buildSpoke(k) {
-  if (k === 1) return; // Throne Hall and its radial corridor have been removed.
-  const phi = k * Math.PI / 4, r0 = CORRIDOR_START, len = CORRIDOR_LENGTH, tw = RW / 2;
+  const phi = k * ROOM_STEP, r0 = CORRIDOR_START, len = CORRIDOR_LENGTH, tw = RW / 2;
   // corridor from the hall to the room
   floorPiece(new THREE.PlaneGeometry(len + .6, WC + .8), phi, r0 + len / 2, 0);
   for (const s of [-1, 1]) rb(phi, r0 + len / 2, s * (HALF + WALL_OFF), len, WALL_T, WALL_H, mats.wall);
@@ -647,7 +646,7 @@ function buildSpoke(k) {
 }
 
 function buildRing() {
-  const q = Math.PI / 4, tw = RW / 2;
+  const q = ROOM_STEP, tw = RW / 2;
   floorPiece(new THREE.RingGeometry(RR_IN - .3, RR_OUT + .3, 192), 0, 0, 0);
   for (const [rho, wr] of [[RR_IN - WALL_T / 2, RR_IN], [RR_OUT + WALL_T / 2, RR_OUT]]) {
     const gap = Math.atan2(tw, Math.sqrt(wr * wr - tw * tw));      // angular half-width of each room opening
@@ -655,9 +654,6 @@ function buildRing() {
       const a = k * q + gap, b = (k + 1) * q - gap, n = Math.ceil((b - a) * rho / 1.5), d = (b - a) / n;
       for (let i = 0; i < n; i++) rb(a + (i + .5) * d, rho, 0, WALL_T, 2 * rho * Math.sin(d / 2) + .12, WALL_H, mats.wall);
     }
-    // Close the former Throne Hall opening so the ring remains a continuous wall.
-    const a = q - gap, b = q + gap, n = Math.ceil((b - a) * rho / 1.5), d = (b - a) / n;
-    for (let i = 0; i < n; i++) rb(a + (i + .5) * d, rho, 0, WALL_T, 2 * rho * Math.sin(d / 2) + .12, WALL_H, mats.wall);
   }
 }
 
@@ -667,14 +663,12 @@ function torch(phi, r, t, ang) {
   sconce(x, z, ang);
 }
 function buildTorches() {
-  const q = Math.PI / 4;
-  for (let k = 0; k < 8; k++) {
+  const q = ROOM_STEP;
+  for (let k = 0; k < ROOM_COUNT; k++) {
     const phi = k * q;
-    if (k !== 1) {
-      for (const [s, fraction] of [[-1, .32], [1, .72]]) torch(phi, CORRIDOR_START + CORRIDOR_LENGTH * fraction, s * HALF, -phi + s * Math.PI / 2); // radial corridor
-      for (const t of [-6.25, 6.25]) torch(phi, RIN + DEPTH, t, -phi + Math.PI);                                                     // room back wall
-    }
-    const a = phi + q / 2;                                                                            // ring corridor, between rooms
+    for (const [side, fraction] of [[-1, .32], [1, .72]]) torch(phi, CORRIDOR_START + CORRIDOR_LENGTH * fraction, side * HALF, -phi + side * Math.PI / 2);
+    for (const t of [-6.25, 6.25]) torch(phi, RIN + DEPTH, t, -phi + Math.PI);
+    const a = phi + q / 2;
     torch(a, RR_OUT, 0, -a + Math.PI);
   }
 }
@@ -739,8 +733,8 @@ const DOME_SQUASH = .75;                    // dome height = HALL_R × this
 function buildHallDome() {
   const R = HALL_R + .3, top = HALL_H + R * DOME_SQUASH;
   add(new THREE.SphereGeometry(R, 64, 32, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, DOME_SQUASH, 1), 0, HALL_H, 0, mats.domeGlass, false);
-  for (let k = 0; k < 8; k++) {
-    const g = new THREE.TorusGeometry(R - .2, .25, 6, 24, Math.PI / 2).scale(1, DOME_SQUASH, 1).rotateY(-(k + .5) * Math.PI / 4);
+  for (let k = 0; k < ROOM_COUNT; k++) {
+    const g = new THREE.TorusGeometry(R - .2, .25, 6, 24, ROOM_STEP).scale(1, DOME_SQUASH, 1).rotateY(-(k + .5) * ROOM_STEP);
     add(g, 0, HALL_H, 0, mats.rib, false);
   }
 
@@ -758,9 +752,8 @@ function buildHallDome() {
 function buildVaults() {
   buildHallDome();
   const r0 = CORRIDOR_START, len = CORRIDOR_LENGTH, vr = HALF + .1;
-  for (let k = 0; k < 8; k++) {                                            // radial corridors
-    if (k === 1) continue; // Throne Hall corridor removed
-    const phi = k * Math.PI / 4, ang = -phi;
+  for (let k = 0; k < ROOM_COUNT; k++) { // seven radial corridors
+    const phi = k * ROOM_STEP, ang = -phi;
     let [x, z] = polar(phi, r0 + len / 2, 0);
     add(vaultX(vr, len), x, WALL_H, z, mats.vault, false, ang);
     const n = Math.round(len / 3.3);
@@ -770,11 +763,11 @@ function buildVaults() {
     [x, z] = polar(phi, r0 + len / 2, 0);
     add(cg, x, .02, z, mats.carpet, false, ang);
   }
-  for (let k = 0; k < 8; k++) if (k !== 1) buildRoomCeiling(k * Math.PI / 4);
-  // ring corridor: vault only between rooms (each room has its own ceiling), capped where it meets the room wall
-  const q = Math.PI / 4, rho = (RR_IN + RR_OUT) / 2, rr = (RR_OUT - RR_IN) / 2 + .1;
+  for (let k = 0; k < ROOM_COUNT; k++) buildRoomCeiling(k * ROOM_STEP);
+  // Ring vault segments occupy only the seven gaps between adjacent rooms.
+  const q = ROOM_STEP, rho = (RR_IN + RR_OUT) / 2, rr = (RR_OUT - RR_IN) / 2 + .1;
   const gap = Math.atan2(RW / 2 + WALL_OFF, rho);                       // angular half-width of a room
-  for (let k = 0; k < 8; k++) {    const a0 = k * q + gap, a1 = (k + 1) * q - gap, n = Math.ceil((a1 - a0) * rho / 1.5), d = (a1 - a0) / n;    for (let i = 0; i < n; i++) {
+  for (let k = 0; k < ROOM_COUNT; k++) {    const a0 = k * q + gap, a1 = (k + 1) * q - gap, n = Math.ceil((a1 - a0) * rho / 1.5), d = (a1 - a0) / n;    for (let i = 0; i < n; i++) {
       const a = a0 + (i + .5) * d, [x, z] = polar(a, rho, 0);
       add(vaultZ(rr, 2 * rho * Math.sin(d / 2) + .05), x, WALL_H, z, mats.vault, false, -a);
       if (i % 4 === 0) add(ribArch(rr - .1, false), x, WALL_H, z, mats.rib, false, -a);
@@ -783,17 +776,6 @@ function buildVaults() {
       const [x, z] = polar(a, rho, 0);
       add(new THREE.CircleGeometry(rr, 24, 0, Math.PI), x, WALL_H, z, mats.vault, false, -a);
     }
-  }
-  // Preserve the covered ring passage where the former Throne Hall entrance was sealed.
-  const a0 = q - gap, a1 = q + gap, n = Math.ceil((a1 - a0) * rho / 1.5), d = (a1 - a0) / n;
-  for (let i = 0; i < n; i++) {
-    const a = a0 + (i + .5) * d, [x, z] = polar(a, rho, 0);
-    add(vaultZ(rr, 2 * rho * Math.sin(d / 2) + .05), x, WALL_H, z, mats.vault, false, -a);
-    if (i % 4 === 0) add(ribArch(rr - .1, false), x, WALL_H, z, mats.rib, false, -a);
-  }
-  for (const a of [a0, a1]) {
-    const [x, z] = polar(a, rho, 0);
-    add(new THREE.CircleGeometry(rr, 24, 0, Math.PI), x, WALL_H, z, mats.vault, false, -a);
   }
 }
 
@@ -808,7 +790,7 @@ function buildWorld() {
   mats.rib = mats.stone.clone();
   mats.carpet = M(0xffffff, { map: makeCarpetTexture(), roughness: .95 });
   buildHall();
-  for (let k = 0; k < 8; k++) buildSpoke(k);
+  for (let k = 0; k < ROOM_COUNT; k++) buildSpoke(k);
   buildRing();
   buildTorches();
   buildVaults();
@@ -819,7 +801,7 @@ flushBatches();
 
 // ───────── Mage's Tomb: monumental sarcophagus and four silent wardens ─────────
 function buildMageTomb() {
-  const phi = 3 * Math.PI / 4;
+  const phi = 2 * ROOM_STEP;
   const [cx, cz] = polar(phi, RC, 0);
   const room = new THREE.Group();
   room.position.set(cx, 0, cz);
@@ -1158,8 +1140,8 @@ function updateRoomLabel() {
   if (rd < HALL_R) name = 'المجلس';
   else {
     name = 'الممرات الملكية';
-    for (let k = 0; k < 8; k++) {
-      const phi = k * Math.PI / 4, r = p.x * Math.cos(phi) + p.z * Math.sin(phi), t = -p.x * Math.sin(phi) + p.z * Math.cos(phi);
+    for (let k = 0; k < ROOM_COUNT; k++) {
+      const phi = k * ROOM_STEP, r = p.x/ * Math.cos(phi) + p.z * Math.sin(phi), t = -p.x * Math.sin(phi) + p.z * Math.cos(phi);
       if (ROOMS[k] && r > RIN && r < RIN + DEPTH && Math.abs(t) < RW / 2) { name = ROOMS[k]; break; }
     }
   }
@@ -1254,7 +1236,7 @@ function renderMiniMap() {
     };
     label('المجلس', 0, 0);
     for (let k = 0; k < ROOMS.length; k++) {
-      const [x, z] = polar(k * Math.PI / 4, RC, 0);
+      const [x, z] = polar(k * ROOM_STEP, RC, 0);
       if (ROOMS[k]) label(ROOMS[k], x, z);
     }
   }
