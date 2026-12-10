@@ -799,6 +799,115 @@ function buildWorld() {
 buildWorld();
 flushBatches();
 
+// ───────── Mage's Tomb: monumental sarcophagus and four silent wardens ─────────
+function buildMageTomb() {
+  const phi = 3 * Math.PI / 4;
+  const [cx, cz] = polar(phi, RC, 0);
+  const room = new THREE.Group();
+  room.position.set(cx, 0, cz);
+  room.rotation.y = -phi;
+  scene.add(room);
+
+  const tombStone = mats.stone;
+  const darkStone = M(0x29252d, { roughness: .88 });
+  const agedBronze = M(0x87643c, { metalness: .62, roughness: .42 });
+  const bronzeDark = M(0x493522, { metalness: .48, roughness: .56 });
+  const blueGlass = M(0x344c78, { metalness: .22, roughness: .28, emissive: 0x172b55, emissiveIntensity: .32, transparent: true, opacity: .82 });
+  const coldFlame = M(0x5c9dff, { emissive: 0x347cff, emissiveIntensity: 1.7, roughness: .35 });
+  const addMesh = (parent, geometry, material, x, y, z, cast = true) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = cast;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  };
+  const boxPart = (parent, material, x, y, z, w, h, d) =>
+    addMesh(parent, new THREE.BoxGeometry(w, h, d), material, x, y, z);
+  const cylPart = (parent, material, x, y, z, rt, rb, h, seg = 12) =>
+    addMesh(parent, new THREE.CylinderGeometry(rt, rb, h, seg), material, x, y, z);
+
+  // A stepped, dark-stone bier anchors the room without blocking the circulation around it.
+  boxPart(room, darkStone, 0, .18, 0, 7.15, .36, 3.85);
+  boxPart(room, agedBronze, 0, .385, 0, 6.92, .055, 3.62);
+  boxPart(room, tombStone, 0, .57, 0, 6.72, .34, 3.48);
+  boxPart(room, bronzeDark, 0, .755, 0, 6.42, .055, 3.2);
+
+  // The sarcophagus: heavy body, bevel-like lid, bronze end bands and restrained engraving.
+  boxPart(room, darkStone, 0, 1.38, 0, 5.92, 1.12, 2.78);
+  boxPart(room, tombStone, 0, 1.97, 0, 6.08, .18, 2.92);
+  boxPart(room, darkStone, 0, 2.19, 0, 5.78, .34, 2.68);
+  boxPart(room, agedBronze, 0, 2.375, 0, 5.35, .035, 2.25);
+  for (const x of [-2.78, 2.78]) {
+    boxPart(room, agedBronze, x, 1.42, 0, .12, .92, 2.7);
+    boxPart(room, bronzeDark, x, 2.19, 0, .12, .34, 2.62);
+  }
+  for (const z of [-1.28, 1.28]) {
+    boxPart(room, agedBronze, 0, 2.2, z, 5.42, .12, .055);
+  }
+  // A carved crest on the lid, not a luminous floor rune.
+  const crest = new THREE.Group();
+  crest.position.set(0, 2.405, 0);
+  room.add(crest);
+  const crestRing = addMesh(crest, new THREE.TorusGeometry(.48, .035, 6, 32), agedBronze, 0, 0, 0, false);
+  crestRing.rotation.x = Math.PI / 2;
+  addMesh(crest, new THREE.OctahedronGeometry(.29, 0), bronzeDark, 0, .025, 0, false);
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    boxPart(crest, agedBronze, Math.cos(a) * .67, .015, Math.sin(a) * .67, .16, .035, .055).rotation.y = -a;
+  }
+
+  // Four hooded wardens: deliberately sculptural silhouettes, each on its own stone plinth.
+  function buildWarden(x, z, facing) {
+    const statue = new THREE.Group();
+    statue.position.set(x, 0, z);
+    statue.rotation.y = facing;
+    room.add(statue);
+    boxPart(statue, darkStone, 0, .22, 0, 1.45, .44, 1.45);
+    boxPart(statue, agedBronze, 0, .46, 0, 1.3, .055, 1.3);
+    cylPart(statue, tombStone, 0, 1.35, 0, .48, .66, 1.75, 10);
+    cylPart(statue, darkStone, 0, 2.25, 0, .42, .48, .22, 10);
+    addMesh(statue, new THREE.SphereGeometry(.38, 12, 10), darkStone, 0, 2.68, 0);
+    addMesh(statue, new THREE.ConeGeometry(.48, .72, 8), tombStone, 0, 3.13, 0);
+    boxPart(statue, bronzeDark, 0, 1.72, .49, .72, .12, .12);
+    // A narrow upright staff and a small, unlit bronze crown.
+    cylPart(statue, agedBronze, .63, 1.9, .12, .045, .055, 2.65, 8);
+    addMesh(statue, new THREE.OctahedronGeometry(.16, 0), agedBronze, .63, 3.28, .12, false);
+    col(cx + Math.cos(-phi) * x - Math.sin(-phi) * z, cz + Math.sin(-phi) * x + Math.cos(-phi) * z, 1.55, 1.55, -phi);
+  }
+  buildWarden(-4.35, -8.1, Math.PI / 4);
+  buildWarden(-4.35, 8.1, -Math.PI / 4);
+  buildWarden(4.35, -8.1, 3 * Math.PI / 4);
+  buildWarden(4.35, 8.1, -3 * Math.PI / 4);
+
+  // Narrow astral stained-glass panels on the long side walls, framed in aged bronze.
+  for (const side of [-1, 1]) {
+    for (const x of [-3.5, 3.5]) {
+      const z = side * (RW / 2 - .18);
+      boxPart(room, bronzeDark, x, 3.65, z, 2.55, 4.25, .18);
+      boxPart(room, blueGlass, x, 3.65, z - side * .105, 2.28, 3.98, .045);
+      for (const dx of [-.72, 0, .72]) boxPart(room, agedBronze, x + dx, 3.65, z - side * .14, .045, 3.85, .035);
+      boxPart(room, agedBronze, x, 3.65, z - side * .14, 2.25, .045, .035);
+      addMesh(room, new THREE.OctahedronGeometry(.22, 0), agedBronze, x, 3.65, z - side * .19, false);
+    }
+  }
+
+  // Two compact braziers at the rear corners: blue emissive flame meshes, no extra real-time lights.
+  for (const side of [-1, 1]) {
+    const x = 7.05, z = side * 9.6;
+    cylPart(room, darkStone, x, .48, z, .34, .48, .82, 10);
+    cylPart(room, agedBronze, x, .91, z, .48, .48, .12, 10);
+    cylPart(room, bronzeDark, x, 1.13, z, .27, .38, .34, 8);
+    addMesh(room, new THREE.ConeGeometry(.22, .72, 7), coldFlame, x, 1.65, z, false);
+    addMesh(room, new THREE.SphereGeometry(.12, 8, 6), coldFlame, x, 1.82, z, false);
+    col(cx + Math.cos(-phi) * x - Math.sin(-phi) * z, cz + Math.sin(-phi) * x + Math.cos(-phi) * z, .9, .9, -phi);
+  }
+
+  // Keep the central monument and wardens solid to the player; decorative wall glass stays non-colliding.
+  col(cx, cz, 6.65, 3.65, -phi);
+}
+buildMageTomb();
+
 // ───────── Central council table ─────────
 // A single, non-interactive prop: dark oak top, restrained bronze inlay and a carved stone pedestal.
 function makeCouncilTableTopTexture() {
