@@ -2867,6 +2867,7 @@ $('zout').addEventListener('click', () => setZoom(.8));
 // ───────── Game loop ─────────
 const roomEl = $('room');
 const helpEl = $('help');
+let helpDismissTimer = null;
 let helpDismissStarted = false;
 function blocked(x, z) {
   if (x * x + z * z > WORLD_R * WORLD_R) return true;
