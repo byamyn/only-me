@@ -1337,9 +1337,11 @@ function buildSpiritChamber() {
   reflection.scale.y = -1;
   reflection.position.y = 1.36 - coreGroup.position.y;
   room.add(reflection);
-  reflection.onBeforeRender = () => {
+  const reflectionDriver = reflection.children.find(node => node.isMesh);
+  reflectionDriver.onBeforeRender = () => {
     reflection.position.y = 1.36 - coreGroup.position.y;
     reflection.rotation.copy(coreGroup.rotation);
+    reflection.updateMatrixWorld(true);
   };
 
   const waterTexture = makeSpiritFogTexture();
@@ -1465,7 +1467,6 @@ function buildSpiritChamber() {
     depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending
   });
   const sootMat = new THREE.MeshBasicMaterial({ map: sootTexture, transparent: true, opacity: .7, depthWrite: false, side: THREE.DoubleSide });
-  const braziers = [];
   for (const zSide of [-1, 1]) {
     for (const x of [-8, 0, 8]) {
       const z = zSide * 8.38;
@@ -1480,20 +1481,17 @@ function buildSpiritChamber() {
       for (const angle of [-Math.PI / 4, Math.PI / 4]) {
         const sheet = part(flameGroup, new THREE.PlaneGeometry(.34, .82), flameMat, 0, 0, 0, false);
         sheet.rotation.y = angle;
+        sheet.onBeforeRender = () => {
+          const t = performance.now() * .001;
+          flameGroup.scale.y = .92 + Math.sin(t * 5.2 + x * .17 + zSide) * .08;
+          flameGroup.updateMatrixWorld(true);
+          flameMat.emissiveIntensity = .72 + (Math.sin(t * 7 + x * .17 + zSide) + 1) * .12;
+        };
       }
       const soot = part(room, new THREE.PlaneGeometry(1.15, .78), sootMat, x, 4.24, zSide * 8.67, false);
       if (zSide < 0) soot.rotation.y = Math.PI;
-      braziers.push({ flameGroup, flameMat, phase: x * .17 + zSide });
     }
   }
-  braziers.forEach(item => {
-    item.flameGroup.onBeforeRender = () => {
-      const t = performance.now() * .001;
-      item.flameGroup.scale.y = .92 + Math.sin(t * 5.2 + item.phase) * .08;
-      item.flameMat.emissiveIntensity = .72 + (Math.sin(t * 7 + item.phase) + 1) * .12;
-    };
-  });
-
   // Shallow funerary niches on both long walls, batched as instanced meshes.
   const nichePositions = [];
   for (const side of [-1, 1]) for (const x of [-10, -7, -4, -1, 2, 5, 8, 10.5]) nichePositions.push([x, side * 8.52, side]);
