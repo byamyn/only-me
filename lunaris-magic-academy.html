@@ -1312,7 +1312,7 @@ function buildSpiritChamber() {
   const frost = M(0xd9e5ed, { emissive: 0x526779, emissiveIntensity: .12, roughness: .88, transparent: true, opacity: .42 });
   const eyeGlow = M(0x7bbcff, { color: 0x7bbcff, emissive: 0x397dca, emissiveIntensity: .62, roughness: .28 });
   const coreBlue = M(0x3e6f9e, { emissive: 0x1e568f, emissiveIntensity: .72, roughness: .28, metalness: .08, flatShading: true, transparent: true, opacity: .85, depthWrite: false });
-  const coreViolet = M(0x9bcfff, { emissive: 0x4b9fe8, emissiveIntensity: .92, roughness: .2, transparent: true, opacity: .92 });
+  const coreCenter = M(0x9bcfff, { emissive: 0x4b9fe8, emissiveIntensity: .92, roughness: .2, transparent: true, opacity: .92 });
 
   const part = (parent, geometry, material, x, y, z, cast = true) => {
     const mesh = new THREE.Mesh(geometry, material);
@@ -1346,7 +1346,7 @@ function buildSpiritChamber() {
   room.add(coreGroup);
   const core = part(coreGroup, new THREE.OctahedronGeometry(1.02, 1), coreBlue, 0, 0, 0, false);
   core.scale.set(.82, 1.38, .82);
-  orb(coreGroup, coreViolet, 0, 0, 0, .43);
+  orb(coreGroup, coreCenter, 0, 0, 0, .43);
   const halo = part(coreGroup, new THREE.TorusGeometry(1.42, .035, 7, 64), paleStone, 0, 0, 0, false);
   halo.rotation.x = Math.PI / 2.7;
   const halo2 = part(coreGroup, new THREE.TorusGeometry(1.68, .026, 7, 64), coreBlue, 0, 0, 0, false);
@@ -1478,7 +1478,6 @@ function buildSpiritChamber() {
     const radius = 4.15 + (i % 2) * .62;
     const baseY = 2.32 + (i % 3) * .42;
     ghost.position.set(Math.cos(angle) * radius, baseY, Math.sin(angle) * radius);
-    ghost.rotation.y = Math.atan2(-Math.cos(angle), -Math.sin(angle));
     room.add(ghost);
 
     const gownGeometry = new THREE.LatheGeometry(veilProfile, 24);
@@ -1507,10 +1506,10 @@ function buildSpiritChamber() {
     };
 
     // The hood opens onto a dark face cavity with two dim blue points.
-    const face = part(ghost, new THREE.SphereGeometry(.245, 12, 9), faceVoidMat, 0, .78, .245, false);
+    const face = part(ghost, new THREE.SphereGeometry(.245, 12, 9), faceVoidMat, 0, .78, -.245, false);
     face.scale.set(.9, .88, .52);
     for (const ex of [-.092, .092]) {
-      const eye = part(ghost, new THREE.SphereGeometry(.022, 8, 6), wraithEyeMat, ex, .82, .455, false);
+      const eye = part(ghost, new THREE.SphereGeometry(.022, 8, 6), wraithEyeMat, ex, .82, -.455, false);
       eye.scale.set(1.15, .8, .55);
     }
     spiritWraiths.push({ group: ghost, angle, radius, phase: i * 1.7, baseY, veil: gown });
