@@ -1373,7 +1373,8 @@ function buildSpiritChamber() {
     water.rotation.z = Math.sin(t * .5) * .004;
   };
 
-    // Four Shadow Demons, one in each existing corner position.
+    // Asset credit: "Shadow Demon" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0.
+  // Four Shadow Demons, one in each existing corner position.
   const wardenPositions = [[-7.7,-5.65,.48],[7.7,-5.65,-.48],[-7.7,5.65,-.48],[7.7,5.65,.48]];
   const demonLoader = new GLTFLoader();
   demonLoader.load('./shadow-demon.glb', (gltf) => {
