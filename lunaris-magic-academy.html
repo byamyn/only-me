@@ -1250,6 +1250,11 @@ function makeSpiritFogTexture() {
   canvas.width = canvas.height = S;
   const g = canvas.getContext('2d');
   g.clearRect(0, 0, S, S);
+  const centralMist = g.createRadialGradient(S / 2, S / 2, 8, S / 2, S / 2, S * .52);
+  centralMist.addColorStop(0, 'rgba(210,226,242,.20)');
+  centralMist.addColorStop(.42, 'rgba(185,207,230,.09)');
+  centralMist.addColorStop(1, 'rgba(150,180,215,0)');
+  g.fillStyle = centralMist; g.fillRect(0, 0, S, S);
   for (let i = 0; i < 34; i++) {
     const x = (i * 73) % S, y = (i * 137) % S;
     const r = 18 + (i * 19) % 54;
@@ -1377,6 +1382,8 @@ function buildSpiritChamber() {
     // Square eroded footing with restrained pale chips around its upper edge.
     boxPart(warden, wornStone, 0, .16, 0, 1.62, .32, 1.62);
     boxPart(warden, paleStone, 0, .34, 0, 1.48, .08, 1.48);
+    const statueFrost = part(warden, new THREE.TorusGeometry(.72, .025, 5, 36), frost, 0, .37, 0, false);
+    statueFrost.rotation.x = Math.PI / 2;
     const robe = part(warden, new THREE.LatheGeometry(robeProfile, 24), paleStone, 0, .39, 0);
     robe.scale.set(1.08, 1, 1.08);
 
