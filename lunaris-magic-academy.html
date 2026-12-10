@@ -1283,6 +1283,11 @@ function buildAlchemyHall() {
       }
     }
   }
+  // Keep the wall-mounted ingredient shelves solid at ground level.
+  for (const z of [-9.4, 9.4]) {
+    const [sx, sz] = polar(phi, RC + 5.35, z);
+    col(sx, sz, 1.25, 4.9, -phi);
+  }
 
   // Mortar and pestle, balance scales and a few labelled-looking mineral specimens.
   for (const [x, z] of [[-5.3, 0], [1.2, -7.1], [-1.2, 7.1]]) {
@@ -1432,6 +1437,11 @@ function buildCursedVault() {
     }
     for (const y of [.45, 3.9]) boxPart(room, forged, 0, y, z, 3.0, .16, .16);
     orb(room, green, 0, 1.8, z, .36);
+  }
+  // The rear containment cells have solid stone bases and iron bars.
+  for (const z of [-10.3, 10.3]) {
+    const [cellX, cellZ] = polar(phi, RC, z);
+    col(cellX, cellZ, 3.2, 2.1, -phi);
   }
 
   // Massive hanging chains, with dark anchor plates on the ceiling.
