@@ -195,7 +195,7 @@ scene.add(moon, moon.target);
 const warm = new THREE.PointLight(0xffa04a, 150, 44);
 warm.position.set(0, 6, 0);
 // Candle glow that travels with the player: every corridor feels lit by nearby sconces for the cost of one light.
-const candleGlow = new THREE.PointLight(0xffaa55, 42, 19, 1.6);
+const candleGlow = new THREE.PointLight(0xffaa55, 11, 13, 1.8);
 scene.add(warm, candleGlow);
 
 // ───────── Materials ─────────
@@ -503,8 +503,18 @@ function makeStoneTexture(base = '#6e5c47', rep = 4) {
     gr.addColorStop(0, moss ? 'rgba(40,28,18,.25)' : 'rgba(30,32,28,.2)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
   }
-  g.strokeStyle = 'rgba(25,27,24,.45)'; g.lineWidth = 1.2;       // cracks + block joints
-  for (let i = 0; i < 6; i++) { g.beginPath(); let x = rnd() * S, y = rnd() * S; g.moveTo(x, y); for (let k = 0; k < 5; k++) g.lineTo(x += (rnd() - .5) * 50, y += (rnd() - .5) * 50); g.stroke(); }
+  // Fine, low-contrast fissures with occasional short branches; no bold lightning marks.
+  g.strokeStyle = 'rgba(151,128,98,.42)'; g.lineWidth = .65;
+  for (let i = 0; i < 4; i++) {
+    let x = rnd() * S, y = rnd() * S;
+    g.beginPath(); g.moveTo(x, y);
+    for (let k = 0; k < 3; k++) {
+      x += (rnd() - .5) * 18;
+      y += (rnd() - .5) * 18;
+      g.lineTo(x, y);
+    }
+    g.stroke();
+  }
   g.strokeStyle = 'rgba(20,22,20,.55)'; g.lineWidth = 2; g.strokeRect(0, 0, S, S);
   for (let i = 0; i < 1800; i++) { g.fillStyle = rnd() > .5 ? 'rgba(255,255,240,.05)' : 'rgba(0,0,0,.07)'; g.fillRect(rnd() * S, rnd() * S, 1.5, 1.5); }
   return canvasTexture(c, { repeat: [rep, 1], aniso: 4 });
@@ -554,34 +564,28 @@ function buildDais() {
   // Three existing stone levels retain their original dimensions and walkable heights.
   for (const [r, h] of DAIS) cyl(0, h / 2, 0, r, r, h, mats.stone, 64);
 
-  // Dark, irregular chips and hairline breaks interrupt the otherwise perfect circular edges.
-  const chipMaterial = M(0x3b3025, { map: mats.stone.map, roughness: 1 });
-  const brokenStone = M(0x88745b, { map: mats.stone.map, roughness: .98 });
+  // Sparse, shallow fractures: the exposed interior stone is lighter than the weathered surface.
+  const exposedStone = M(0x9a8669, { roughness: .98 });
   for (let level = 0; level < DAIS.length; level++) {
     const [radius, height] = DAIS[level];
-    const damageCount = 13 + level * 2;
-    for (let i = 0; i < damageCount; i++) {
-      const angle = i * Math.PI * 2 / damageCount + level * .19;
-      const width = .09 + (i % 3) * .035;
+    const fractureCount = 3 + level;
+    for (let i = 0; i < fractureCount; i++) {
+      const angle = (i + .35 * level) * Math.PI * 2 / fractureCount + .17 * Math.sin(i * 2.7 + level);
+      const length = .22 + ((i * 7 + level * 3) % 5) * .055;
+      const width = .018 + (i % 2) * .009;
       const crack = new THREE.Shape();
-      crack.moveTo(-width, -.025);
-      crack.lineTo(-width * .2, .015);
-      crack.lineTo(width * .72, -.045);
-      crack.lineTo(width * .55, -.13 - (i % 2) * .045);
-      crack.lineTo(-width * .65, -.18);
+      crack.moveTo(-width, 0);
+      crack.lineTo(-width * .25, -length * .28);
+      crack.lineTo(width * .45, -length * .58);
+      crack.lineTo(width * .2, -length);
+      crack.lineTo(width * 1.25, -length * .94);
+      crack.lineTo(width * .75, -length * .5);
+      crack.lineTo(width * .35, -length * .18);
       crack.closePath();
       const crackGeometry = new THREE.ShapeGeometry(crack);
       crackGeometry.rotateX(-Math.PI / 2);
-      const [cx, cz] = polar(angle, radius - .035, 0);
-      add(crackGeometry, cx, height + .012, cz, chipMaterial, false, -angle - Math.PI / 2);
-
-      // Small detached-looking stone fragments make the damaged rim read in silhouette.
-      if (i % 3 === 0) {
-        const fragment = new THREE.DodecahedronGeometry(.075 + (i % 2) * .018, 0);
-        fragment.scale(1.15, .42, .72);
-        const [fx, fz] = polar(angle + .035, radius - .015, 0);
-        add(fragment, fx, height - .025, fz, brokenStone, true);
-      }
+      const [cx, cz] = polar(angle, radius - .045, 0);
+      add(crackGeometry, cx, height + .009, cz, exposedStone, false, -angle - Math.PI / 2);
     }
   }
 
@@ -1050,8 +1054,8 @@ function buildVaults() {
 function buildWorld() {
   mats.stone = M(0xffffff, { map: makeStoneTexture(), roughness: .92 });
   mats.wall.color.set(0xffffff); mats.wall.map = makeAshlarTexture();
-  mats.wax = M(0xeee0c0, { emissive: 0x663311, emissiveIntensity: .5, roughness: .6 });
-  mats.flame = M(0xffd080, { emissive: 0xffa040, emissiveIntensity: 3 });
+  mats.wax = M(0xd8c69f, { emissive: 0x241608, emissiveIntensity: .12, roughness: .94 });
+  mats.flame = M(0xffb85c, { emissive: 0xff8a32, emissiveIntensity: 1.8 });
   mats.vault = mats.wall.clone(); mats.vault.side = THREE.DoubleSide;   // seen from inside
   const astralTexture = makeAstralGlassTexture();
   mats.domeGlass = M(0xffffff, { map: astralTexture, emissive: 0x354a9d, emissiveMap: astralTexture, emissiveIntensity: .42, roughness: .14, metalness: .22, transparent: true, opacity: .94, depthWrite: false, side: THREE.DoubleSide });
@@ -2097,10 +2101,10 @@ function buildCouncilTable() {
     map: oakMap, normalMap: oakNormal, bumpMap: oakNormal,
     bumpScale: .018, roughness: .62
   });
-  const parchment = M(0xd8c59f, { roughness: .96 });
+  const parchment = M(0xc7ad7e, { roughness: .98 });
   const ink = M(0x211a16, { roughness: .86 });
   const leather = M(0x38252a, { roughness: .84 });
-  const wax = mats.wax || M(0xe5d5b5, { roughness: .86 });
+  const wax = mats.wax || M(0xd8c69f, { roughness: .94 });
   const candleFlame = mats.flame || M(0xffc36c, {
     emissive: 0xff8a32, emissiveIntensity: 2, roughness: .3
   });
@@ -2225,103 +2229,7 @@ function buildCouncilTable() {
   }
   scene.add(table);
 
-  // Seven individually varied high-backed chairs face the centre, one on each doorway axis.
-  const chairRadius = 5.15;
-  const chairWood = oak;
-  const chairBronze = bronze;
-  const chairCushions = [
-    M(0x493039, { roughness: .97 }),
-    M(0x343c36, { roughness: .97 }),
-    M(0x34394a, { roughness: .97 })
-  ];
-  const chairBuckets = new Map();
-  const addChairPart = (geometry, material, cx, cz, yaw, lx, ly, lz, rx = 0, ry = 0, rz = 0) => {
-    if (rx) geometry.rotateX(rx);
-    if (ry) geometry.rotateY(ry);
-    if (rz) geometry.rotateZ(rz);
-    geometry.translate(lx, ly, lz);
-    geometry.rotateY(yaw);
-    geometry.translate(cx, DAIS_TOP, cz);
-    if (!chairBuckets.has(material.uuid)) chairBuckets.set(material.uuid, { material, geos: [] });
-    chairBuckets.get(material.uuid).geos.push(geometry);
-  };
 
-  for (let i = 0; i < ROOM_COUNT; i++) {
-    const angle = i * ROOM_STEP;
-    const [cx, cz] = polar(angle, chairRadius, 0);
-    const yaw = Math.atan2(-cx, -cz); // local +Z faces inward toward the council table
-    const variation = (i % 3) * .045;
-    const seatMaterial = chairCushions[i % chairCushions.length];
-
-    // Four tapered legs, a framed seat, and a worn upholstered cushion at 0.47 m.
-    for (const lx of [-.32, .32]) {
-      for (const lz of [-.29, .29]) {
-        addChairPart(new THREE.CylinderGeometry(.045, .067, .39, 8), chairWood, cx, cz, yaw, lx, .195, lz);
-        addChairPart(new THREE.SphereGeometry(.052, 8, 6), chairBronze, cx, cz, yaw, lx, .39, lz);
-      }
-    }
-    addChairPart(new THREE.BoxGeometry(.84, .13, .78), chairWood, cx, cz, yaw, 0, .34, 0);
-    addChairPart(new THREE.BoxGeometry(.74, .07, .68), seatMaterial, cx, cz, yaw, 0, .435, .015);
-
-    // Tall rear panel with a pointed, monastery-inspired crown and carved uprights.
-    const backShape = new THREE.Shape();
-    backShape.moveTo(-.31, 0);
-    backShape.lineTo(-.31, .67);
-    backShape.quadraticCurveTo(-.31, .9, -.12, .96);
-    backShape.lineTo(0, 1.04 + variation);
-    backShape.lineTo(.12, .96);
-    backShape.quadraticCurveTo(.31, .9, .31, .67);
-    backShape.lineTo(.31, 0);
-    backShape.closePath();
-    addChairPart(
-      new THREE.ExtrudeGeometry(backShape, {
-        depth: .075, bevelEnabled: true, bevelSegments: 1,
-        steps: 1, bevelSize: .012, bevelThickness: .012, curveSegments: 6
-      }),
-      chairWood, cx, cz, yaw, 0, .51, -.36
-    );
-    for (const lx of [-.37, .37]) {
-      addChairPart(new THREE.BoxGeometry(.085, 1.05 + variation, .12), chairWood, cx, cz, yaw, lx, 1.045 + variation / 2, -.36);
-      addChairPart(new THREE.SphereGeometry(.075, 10, 8), chairBronze, cx, cz, yaw, lx, 1.59 + variation, -.36);
-      addChairPart(new THREE.BoxGeometry(.12, .08, .16), chairBronze, cx, cz, yaw, lx, 1.47 + variation, -.36);
-    }
-
-    // Short arm supports and broad, comfortable wooden arm caps.
-    for (const lx of [-.44, .44]) {
-      addChairPart(new THREE.BoxGeometry(.085, .28, .1), chairWood, cx, cz, yaw, lx, .66, -.015);
-      addChairPart(new THREE.BoxGeometry(.13, .075, .72), chairWood, cx, cz, yaw, lx, .81, -.015);
-    }
-
-    // Each chair carries a subtly different crest carved into its back panel.
-    if (i % 3 === 0) {
-      addChairPart(new THREE.TorusGeometry(.14, .018, 6, 24), chairBronze, cx, cz, yaw, 0, 1.18, -.275);
-      addChairPart(new THREE.OctahedronGeometry(.075, 0), chairBronze, cx, cz, yaw, 0, 1.18, -.255);
-    } else if (i % 3 === 1) {
-      const diamond = new THREE.Shape();
-      diamond.moveTo(0, .15);
-      diamond.lineTo(.11, 0);
-      diamond.lineTo(0, -.15);
-      diamond.lineTo(-.11, 0);
-      diamond.closePath();
-      addChairPart(new THREE.ShapeGeometry(diamond), chairBronze, cx, cz, yaw, 0, 1.18, -.275);
-      addChairPart(new THREE.BoxGeometry(.025, .31, .025), chairBronze, cx, cz, yaw, 0, 1.18, -.255);
-    } else {
-      addChairPart(new THREE.BoxGeometry(.24, .035, .025), chairBronze, cx, cz, yaw, 0, 1.18, -.275);
-      addChairPart(new THREE.BoxGeometry(.035, .24, .025), chairBronze, cx, cz, yaw, 0, 1.18, -.275);
-      addChairPart(new THREE.SphereGeometry(.055, 8, 6), chairBronze, cx, cz, yaw, 0, 1.18, -.255);
-    }
-
-    // The oriented footprint prevents walking through any of the seven chairs.
-    col(cx, cz, 1.02, 1.2, yaw);
-  }
-
-  for (const bucket of chairBuckets.values()) {
-    const mesh = new THREE.Mesh(merge(bucket.geos), bucket.material);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    scene.add(mesh);
-  }
-}
 buildCouncilTable();
 
 // Fine dust motes catch the warm light above the central council dais.
@@ -2814,8 +2722,8 @@ function animate() {
 
   // ambient animation + shadow frustum follows the player
   warm.intensity = 150 + Math.sin(t * 7) * 6 + Math.sin(t * 13) * 4;     // candle flicker
-  candleGlow.intensity = 42 + Math.sin(t * 9) * 2 + Math.sin(t * 17) * 1.5;
-  candleGlow.position.set(p.x, p.y + 2.6, p.z);
+  candleGlow.intensity = 10 + Math.sin(t * 9) * .8 + Math.sin(t * 17) * .5;
+  candleGlow.position.set(p.x, p.y + 1.05, p.z);
   mats.flame.emissiveIntensity = 2.6 + Math.sin(t * 11) * .4;
   const moved = p.x !== ox || p.z !== oz;
   if (moved || mag > .05) {                                           // shadow map + room label only when something moved
