@@ -400,9 +400,9 @@ function makeFloorTexture(size) {
  const ROOM_COUNT = 7, ROOM_STEP = Math.PI * 2 / ROOM_COUNT;
  const HALL_R = 17.5, HALL_H = 7.5;
  const DOOR_SPRING = 1.8, DOOR_RISE = 4.8;
- const HALF = HALL_R * Math.sin(Math.PI / ROOM_COUNT) - .2, WC = HALF * 2;
- const CORRIDOR_START = HALL_R * Math.cos(Math.PI / ROOM_COUNT) - .2;
- const ORIGINAL_CORRIDOR_START = 14 * Math.cos(Math.PI / ROOM_COUNT) - .2;
+ const HALF = 14 * Math.sin(Math.PI / 12), WC = HALF * 2;
+ const CORRIDOR_START = HALL_R * Math.cos(Math.PI / 12) - .2;
+ const ORIGINAL_CORRIDOR_START = 14 * Math.cos(Math.PI / 12) - .2;
  const CORRIDOR_LENGTH = (40 - ORIGINAL_CORRIDOR_START) * 1.05;
  const RIN = CORRIDOR_START + CORRIDOR_LENGTH, DEPTH = 17.5, RW = 25, RC = RIN + DEPTH / 2;
 const RR_IN = RIN + 5.5, RR_OUT = RIN + 11.5; // shift the ring outward while preserving its original 6 m width and ceiling height
@@ -650,7 +650,7 @@ function buildRing() {
   floorPiece(new THREE.RingGeometry(RR_IN - .3, RR_OUT + .3, 192), 0, 0, 0);
   for (const [rho, wr] of [[RR_IN - WALL_T / 2, RR_IN], [RR_OUT + WALL_T / 2, RR_OUT]]) {
     const gap = Math.atan2(tw, Math.sqrt(wr * wr - tw * tw));      // angular half-width of each room opening
-    for (let k = 0; k < 8; k++) {
+    for (let k = 0; k < ROOM_COUNT; k++) {
       const a = k * q + gap, b = (k + 1) * q - gap, n = Math.ceil((b - a) * rho / 1.5), d = (b - a) / n;
       for (let i = 0; i < n; i++) rb(a + (i + .5) * d, rho, 0, WALL_T, 2 * rho * Math.sin(d / 2) + .12, WALL_H, mats.wall);
     }
@@ -1141,7 +1141,7 @@ function updateRoomLabel() {
   else {
     name = 'الممرات الملكية';
     for (let k = 0; k < ROOM_COUNT; k++) {
-      const phi = k * ROOM_STEP, r = p.x/ * Math.cos(phi) + p.z * Math.sin(phi), t = -p.x * Math.sin(phi) + p.z * Math.cos(phi);
+      const phi = k * ROOM_STEP, r = p.x * Math.cos(phi) + p.z * Math.sin(phi), t = -p.x * Math.sin(phi) + p.z * Math.cos(phi);
       if (ROOMS[k] && r > RIN && r < RIN + DEPTH && Math.abs(t) < RW / 2) { name = ROOMS[k]; break; }
     }
   }
