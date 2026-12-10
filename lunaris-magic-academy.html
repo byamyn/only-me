@@ -6,8 +6,16 @@
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090817;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
-canvas{display:block;width:100%;height:100%;outline:none}
+html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-behavior:none;background:#090817;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body{position:fixed;inset:0}
+canvas{display:block;width:100%;height:100%;outline:none;touch-action:none;-webkit-user-select:none;user-select:none}
+button,#minimap{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#rotateNotice{display:none;position:fixed;inset:0;z-index:50;place-items:center;padding:28px;text-align:center;background:radial-gradient(ellipse,#29204a,#090817 72%);color:#f4eaff}
+#rotateNotice .rotate-card{max-width:300px}
+#rotateNotice b{display:block;font-size:20px;color:#e8d2ff;margin-bottom:10px}
+#rotateNotice span{font-size:13px;line-height:1.8;color:#c9b9e4}
+#rotateNotice .rotate-icon{display:block;font-size:48px;margin-bottom:14px;animation:rotateDevice 1.8s ease-in-out infinite}
+@keyframes rotateDevice{0%,20%{transform:rotate(0)}65%,100%{transform:rotate(90deg)}}
 
 /* Loading screen */
 #loading{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:radial-gradient(ellipse,#29204a,#090817 70%);color:#f4eaff;transition:opacity .5s}
@@ -47,6 +55,21 @@ body.top #look{display:block;left:0;width:100%;height:100%}
   #hint{top:max(58px,calc(env(safe-area-inset-top) + 48px))}
   #help{left:auto;right:14px;bottom:112px;transform:none;max-width:48vw;white-space:normal;text-align:center}
 }
+@media (pointer:coarse) and (orientation:landscape){
+  #joystick{left:max(22px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));width:104px;height:104px}
+  #stick{left:28px;top:28px;width:46px;height:46px}
+  #look{left:48%;right:0;bottom:0;width:52%;height:100%}
+  #help{right:14px;bottom:max(14px,env(safe-area-inset-bottom));max-width:34vw}
+  #hint{top:max(12px,env(safe-area-inset-top))}
+  #room{top:max(12px,env(safe-area-inset-top));right:14px}
+  #view{right:14px;bottom:max(56px,calc(env(safe-area-inset-bottom) + 42px))}
+  #reset{right:14px;bottom:max(14px,env(safe-area-inset-bottom))}
+  #minimap{width:96px;height:96px;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left))}
+  #minimap.expanded{width:min(76vh,76vw,520px);height:min(76vh,76vw,520px);left:50%;top:50%}
+}
+@media (pointer:coarse) and (orientation:portrait){
+  #rotateNotice{display:grid}
+}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script>
@@ -76,6 +99,7 @@ body.top #look{display:block;left:0;width:100%;height:100%}
 </head>
 <body>
 <div id="loading"><div><b>LUNARIS</b><span>جارٍ تجهيز أكاديمية السحر…</span></div></div>
+<div id="rotateNotice" role="status" aria-live="polite"><div class="rotate-card"><span class="rotate-icon">▱</span><b>يرجى تدوير الهاتف</b><span>تم تصميم الأكاديمية لتعمل بالوضع الأفقي. أدر جهازك لمتابعة اللعب.</span></div></div>
 <div id="hud">
   <div id="minimap" role="button" tabindex="0" aria-expanded="false" aria-label="تكبير خريطة الأكاديمية وإظهار أسماء الأماكن"><canvas id="mapCanvas" width="232" height="232"></canvas></div>
   <div id="room">المجلس</div>
@@ -2390,7 +2414,31 @@ let gy = heightAt(player.position.x, player.position.z);                        
 let camDist = START_DIST, camDistWanted = START_DIST, resetting = false, fovNow = FOV;
 const zoomCam = f => { camDistWanted = THREE.MathUtils.clamp(camDistWanted * f, CAM_MIN, CAM_MAX); };
 const keys = {}, joy = { x: 0, y: 0 };
-const clampPitch = p => THREE.MathUtils.clamp(p, -1.1, 1.45); // negative = camera low, looking up at the vaults
+const clampPitch = p => THREE.MathUtils.clamp(p, -1.1, 1.45);
+
+// Ask the browser to lock landscape after the first genuine user gesture.
+// Unsupported browsers fall back to the portrait rotate notice above.
+let orientationLockRequested = false;
+function requestLandscapeMode() {
+  if (orientationLockRequested || !coarse) return;
+  orientationLockRequested = true;
+  const orientation = screen.orientation;
+  if (orientation && typeof orientation.lock === 'function') {
+    orientation.lock('landscape').catch(() => {});
+  }
+}
+addEventListener('pointerdown', requestLandscapeMode, { once: true, passive: true });
+
+// Suppress browser gestures that can interrupt gameplay or expose selection/context UI.
+for (const eventName of ['contextmenu', 'selectstart', 'dragstart']) {
+  document.addEventListener(eventName, event => event.preventDefault());
+}
+document.addEventListener('touchmove', event => {
+  if (event.cancelable) event.preventDefault();
+}, { passive: false });
+document.addEventListener('gesturestart', event => event.preventDefault(), { passive: false });
+document.addEventListener('gesturechange', event => event.preventDefault(), { passive: false });
+document.addEventListener('gestureend', event => event.preventDefault(), { passive: false }); // negative = camera low, looking up at the vaults
 
 function fitTop() {
   const a = innerWidth / innerHeight;
