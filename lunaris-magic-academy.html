@@ -48,7 +48,7 @@ body.top #look{display:block;left:0;width:100%;height:100%}
   #help{left:auto;right:14px;bottom:112px;transform:none;max-width:48vw;white-space:normal;text-align:center}
 }
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script>
 // Report startup failures without mistaking a slow first frame for a failed load.
 (function () {
@@ -96,6 +96,13 @@ body.top #look{display:block;left:0;width:100%;height:100%}
 
 <script type="module">
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ColorCorrectionShader } from 'three/addons/shaders/ColorCorrectionShader.js';
 
 const $ = id => document.getElementById(id);
 const coarse = matchMedia('(pointer:coarse)').matches;
@@ -124,6 +131,25 @@ const FOG_DENSITY = .018, FOV = 55, FOV_RUN = 59; // calmer lens with restrained
 scene.fog = new THREE.FogExp2(0x120b06, FOG_DENSITY);
 const camera = new THREE.PerspectiveCamera(FOV, innerWidth / innerHeight, .1, 120);
 camera.position.set(-7, 5, 0);
+
+// Cinematic post-processing: keep SSAO off on touch devices to protect frame time.
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+if (!coarse) {
+  const ssao = new SSAOPass(scene, camera, innerWidth, innerHeight);
+  ssao.kernelRadius = 10;
+  ssao.minDistance = .0015;
+  ssao.maxDistance = .12;
+  composer.addPass(ssao);
+}
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), coarse ? .42 : .62, .55, .82);
+composer.addPass(bloom);
+const colorGrade = new ShaderPass(ColorCorrectionShader);
+colorGrade.uniforms.powRGB.value.set(1.025, 1.015, .985);
+colorGrade.uniforms.mulRGB.value.set(1.035, 1.015, .99);
+composer.addPass(colorGrade);
+composer.addPass(new OutputPass());
+
 const topCam = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 150); // plan view
 topCam.up.set(0, 0, -1);                                             // north (-Z) is up on screen
 
@@ -1779,13 +1805,42 @@ function makeCouncilTableTopTexture() {
   return canvasTexture(canvas, { aniso: 8 });
 }
 
+function makeHeightNormalMap(canvas, strength = 2.2) {
+  const w = canvas.width, h = canvas.height, ctx = canvas.getContext('2d');
+  const pixels = ctx.getImageData(0, 0, w, h).data;
+  const data = new Uint8Array(w * h * 4);
+  const heightAt = (x, y) => {
+    const i = (Math.max(0, Math.min(h - 1, y)) * w + Math.max(0, Math.min(w - 1, x))) * 4;
+    return (pixels[i] * .299 + pixels[i + 1] * .587 + pixels[i + 2] * .114) / 255;
+  };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const dx = (heightAt(x + 1, y) - heightAt(x - 1, y)) * strength;
+    const dy = (heightAt(x, y + 1) - heightAt(x, y - 1)) * strength;
+    const nx = -dx, ny = -dy, nz = 1, inv = 1 / Math.hypot(nx, ny, nz);
+    const i = (y * w + x) * 4;
+    data[i] = Math.round((nx * inv * .5 + .5) * 255);
+    data[i + 1] = Math.round((ny * inv * .5 + .5) * 255);
+    data[i + 2] = Math.round((nz * inv * .5 + .5) * 255);
+    data[i + 3] = 255;
+  }
+  const texture = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+const councilFlames = [];
 function buildCouncilTable() {
   const table = new THREE.Group();
   table.position.y = DAIS_TOP;
-  const stone = mats.stone;
-  const bronze = M(0x80603a, { metalness: .58, roughness: .48 });
-  const oak = M(0x352317, { roughness: .72 });
-  const topMat = M(0xffffff, { map: makeCouncilTableTopTexture(), roughness: .76 });
+  const stoneMap = mats.stone.map;
+  const stoneNormal = makeHeightNormalMap(stoneMap.image, 3.4);
+  const stone = M(0xffffff, { map: stoneMap, normalMap: stoneNormal, bumpMap: stoneNormal, bumpScale: .035, roughness: .94 });
+  const bronze = M(0x80603a, { metalness: .78, roughness: .28 });
+  const oakMap = makeCouncilTableTopTexture();
+  const oakNormal = makeHeightNormalMap(oakMap.image, 2.8);
+  const oak = M(0xffffff, { map: oakMap, normalMap: oakNormal, bumpMap: oakNormal, bumpScale: .022, metalness: .04, roughness: .58 });
+  const topMat = M(0xffffff, { map: oakMap, normalMap: oakNormal, bumpMap: oakNormal, bumpScale: .018, roughness: .62 });
 
   const addPart = (geometry, material, y, cast = true) => {
     const mesh = new THREE.Mesh(geometry, material);
@@ -1796,19 +1851,73 @@ function buildCouncilTable() {
     return mesh;
   };
 
-  // Broad flared stone foot and a single carved central support.
-  addPart(new THREE.CylinderGeometry(1.48, 1.62, .24, 40), stone, .12);
-  addPart(new THREE.CylinderGeometry(.82, 1.08, .86, 32), stone, .67);
-  addPart(new THREE.CylinderGeometry(1.22, 1.22, .16, 40), stone, 1.12);
+  // Broad flared stone foot with stepped, bevel-like transitions.
+  addPart(new THREE.CylinderGeometry(1.5, 1.62, .22, 64, 1), stone, .11);
+  addPart(new THREE.CylinderGeometry(1.12, 1.48, .13, 64), bronze, .285, false);
+  addPart(new THREE.CylinderGeometry(.82, 1.08, .78, 64, 1), stone, .735);
+  addPart(new THREE.CylinderGeometry(.91, .91, .075, 64), bronze, 1.13, false);
+  addPart(new THREE.CylinderGeometry(1.22, 1.22, .16, 64), stone, 1.235);
 
-  // Thick circular oak slab; the separate top disc keeps the medallion on the upper face only.
-  addPart(new THREE.CylinderGeometry(2.98, 2.98, .34, 64), oak, 1.36);
-  const top = addPart(new THREE.CircleGeometry(2.91, 64), topMat, 1.535, false);
+  // Fine vertical fluting gives the central support a carved, architectural profile.
+  for (let i = 0; i < 16; i++) {
+    const a = i * Math.PI * 2 / 16;
+    const flute = addPart(new THREE.CylinderGeometry(.026, .034, .58, 8), bronze, .73, false);
+    flute.position.x = Math.cos(a) * .91;
+    flute.position.z = Math.sin(a) * .91;
+  }
+
+  // Thick oak slab, softened by layered bronze edging and a physically textured upper face.
+  addPart(new THREE.CylinderGeometry(2.98, 2.98, .34, 96, 1), oak, 1.43);
+  const top = addPart(new THREE.CircleGeometry(2.91, 96), topMat, 1.605, false);
   top.rotation.x = -Math.PI / 2;
-  const outerRim = addPart(new THREE.TorusGeometry(2.96, .055, 8, 64), bronze, 1.52, false);
+  const outerRim = addPart(new THREE.TorusGeometry(2.96, .065, 12, 96), bronze, 1.585, false);
   outerRim.rotation.x = Math.PI / 2;
-  const innerRim = addPart(new THREE.TorusGeometry(2.72, .018, 6, 64), bronze, 1.538, false);
+  const innerRim = addPart(new THREE.TorusGeometry(2.72, .024, 8, 96), bronze, 1.608, false);
   innerRim.rotation.x = Math.PI / 2;
+
+  // Small engraved brass studs and a restrained set of scholarly objects.
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI * 2 / 12;
+    const stud = addPart(new THREE.SphereGeometry(.045, 10, 8), bronze, 1.61, false);
+    stud.position.set(Math.cos(a) * 2.82, 1.61, Math.sin(a) * 2.82);
+  }
+  const bookLeather = M(0x38252a, { color: 0x38252a, roughness: .82 });
+  const bookPages = M(0xc5b38d, { roughness: .94 });
+  const addBook = (x, z, angle, scale = 1) => {
+    const book = new THREE.Group();
+    book.position.set(x, 1.64, z);
+    book.rotation.y = angle;
+    book.scale.setScalar(scale);
+    const pages = new THREE.Mesh(new THREE.BoxGeometry(.76, .12, .52), bookPages);
+    pages.position.y = .07; pages.castShadow = true; pages.receiveShadow = true; book.add(pages);
+    const cover = new THREE.Mesh(new THREE.BoxGeometry(.8, .055, .56), bookLeather);
+    cover.position.y = .145; cover.castShadow = true; book.add(cover);
+    const spine = new THREE.Mesh(new THREE.BoxGeometry(.09, .17, .56), bronze);
+    spine.position.set(-.355, .09, 0); book.add(spine);
+    for (const xEdge of [-.27, .27]) {
+      const clasp = new THREE.Mesh(new THREE.BoxGeometry(.025, .025, .13), bronze);
+      clasp.position.set(xEdge, .18, 0); book.add(clasp);
+    }
+    table.add(book);
+  };
+  addBook(-1.78, -1.42, -.22, .9);
+  addBook(1.72, -1.5, .18, .88);
+  addBook(1.78, 1.35, -.35, .82);
+
+  // Three wax candles in low brass holders; compact flames remain below eye level.
+  const candleWax = M(0xe5d5b5, { roughness: .84, emissive: 0x211306, emissiveIntensity: .12 });
+  const candleFlame = M(0xffc36c, { emissive: 0xff8a32, emissiveIntensity: 2.1, roughness: .28 });
+  const candlePositions = [[-1.95, 1.35], [-2.2, .85], [2.18, .88]];
+  for (const [x, z] of candlePositions) {
+    const holder = addPart(new THREE.CylinderGeometry(.16, .2, .07, 20), bronze, 1.67, false);
+    holder.position.x = x; holder.position.z = z;
+    const wax = addPart(new THREE.CylinderGeometry(.075, .09, .34, 16), candleWax, 1.86, true);
+    wax.position.x = x; wax.position.z = z;
+    const flame = addPart(new THREE.SphereGeometry(.075, 12, 10), candleFlame, 2.075, false);
+    flame.position.x = x; flame.position.z = z;
+    flame.userData.baseY = 2.075;
+    councilFlames.push(flame);
+  }
 
   scene.add(table);
 }
@@ -2097,6 +2206,11 @@ let minimapElapsed = 0;
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), .04), t = clock.elapsedTime, p = player.position;
+  for (let i = 0; i < councilFlames.length; i++) {
+    const flame = councilFlames[i];
+    flame.scale.set(.9 + Math.sin(t * 13 + i) * .08, 1 + Math.sin(t * 17 + i * 2) * .16, .9 + Math.cos(t * 11 + i) * .07);
+    flame.position.y = flame.userData.baseY + Math.sin(t * 19 + i) * .018;
+  }
   if (timeTemplePendulum) timeTemplePendulum.rotation.z = Math.sin(t * .72) * .22;
   if (spiritCore) { spiritCore.rotation.y = t * .32; spiritCore.rotation.z = Math.sin(t * .7) * .08; spiritCore.position.y = 3.15 + Math.sin(t * 1.15) * .16; }
   for (const spirit of spiritWraiths) {
@@ -2225,7 +2339,8 @@ function animate() {
     minimapElapsed = 0;
   }
 
-  renderer.render(scene, topView ? topCam : camera);
+  if (topView) renderer.render(scene, topCam);
+  else composer.render();
 
   // Hide the loading screen only after the first frame has rendered successfully.
   if (!window.__ok) {
@@ -2242,6 +2357,7 @@ addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(pixelRatio());
   renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
   fitTop();
 });
 
