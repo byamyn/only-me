@@ -1373,7 +1373,8 @@ function buildTimeTemple() {
   clock.position.set(8.05, 4.15, 0);
   clock.rotation.y = -Math.PI / 2;
   room.add(clock);
-  cyl(clock, iron, 0, 0, -.16, 3.48, 3.48, .34, 64);
+  const clockBacking = cyl(clock, iron, 0, 0, -.16, 3.48, 3.48, .34, 64);
+  clockBacking.rotation.x = Math.PI / 2;
   const outer = part(clock, new THREE.TorusGeometry(3.52, .16, 12, 96), gold, 0, 0, 0, false);
   outer.rotation.z = 0;
   part(clock, new THREE.CircleGeometry(3.27, 64), face, 0, 0, .035, false);
@@ -1401,10 +1402,11 @@ function buildTimeTemple() {
   function wallGear(x, z, radius, material, side) {
     const g = new THREE.Group();
     g.position.set(x, 3.8, z);
-    g.rotation.x = side * Math.PI / 2;
+    // Side-wall gears lie in the vertical XY plane; the wall itself is at fixed Z.
     room.add(g);
     const ring = part(g, new THREE.TorusGeometry(radius, .13, 10, 64), material, 0, 0, 0, false);
-    cyl(g, iron, 0, 0, -.12, radius * .25, radius * .25, .22, 32);
+    const hub = cyl(g, iron, 0, 0, -.12, radius * .25, radius * .25, .22, 32);
+    hub.rotation.x = Math.PI / 2;
     for (let i = 0; i < 12; i++) {
       const a = i * Math.PI / 6;
       const tooth = boxPart(g, material, Math.sin(a) * (radius + .1), Math.cos(a) * (radius + .1), 0, .22, .42, .22);
