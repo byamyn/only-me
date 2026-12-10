@@ -969,8 +969,9 @@ function buildSpiritChamber() {
   halo2.rotation.set(.8, .35, .2);
   spiritCore = coreGroup;
 
-  // Four hooded stone wardens.
-  for (const [x, z, rot] of [[-6.5,-8.8,.7],[6.5,-8.8,-.7],[-6.5,8.8,-.7],[6.5,8.8,.7]]) {
+  // Four hooded stone wardens. One source of truth drives both meshes and collision.
+  const wardenPositions = [[-6.5,-8.8,.7],[6.5,-8.8,-.7],[-6.5,8.8,-.7],[6.5,8.8,.7]];
+  for (const [x, z, rot] of wardenPositions) {
     const warden = new THREE.Group();
     warden.position.set(x, 0, z);
     warden.rotation.y = rot;
@@ -1025,9 +1026,9 @@ function buildSpiritChamber() {
 
   // Keep the central plinth and wardens solid while preserving clear lanes.
   col(cx, cz, 4.8, 4.8, -phi);
-  for (const [x, z] of [[-9,-8],[9,-8],[-9,8],[9,8]]) {
+  for (const [x, z] of wardenPositions) {
     const [wx, wz] = polar(phi, RC + x, z);
-    col(wx, wz, 2.0, 2.0, -phi);
+    col(wx, wz, 2.05, 2.05, -phi);
   }
 }
 buildSpiritChamber();
@@ -1112,8 +1113,9 @@ function buildWorldsObservatory() {
     mer.rotation.set(.4, .2, Math.PI / 2 + tilt);
     cylinder(room, darkBronze, x, 3.36, z, .12, .12, .12, 16);
   }
-  buildGlobe(-7.15, -2.1, bluePlanet, .28);
-  buildGlobe(7.15, 2.1, violetPlanet, -.34);
+  const globePositions = [[-7.15, -2.1], [7.15, 2.1]];
+  buildGlobe(globePositions[0][0], globePositions[0][1], bluePlanet, .28);
+  buildGlobe(globePositions[1][0], globePositions[1][1], violetPlanet, -.34);
 
   // Two brass observation scopes point upward toward the domed ceiling.
   function buildTelescope(x, z, angle) {
@@ -1131,8 +1133,12 @@ function buildWorldsObservatory() {
     eyepiece.rotation.x = -.42;
     cylinder(base, paleGold, 0, .42, 0, .46, .46, .1, 24);
   }
-  buildTelescope(-8.4, 5.2, -.28);
-  buildTelescope(8.4, -5.2, Math.PI - .28);
+  const telescopePositions = [[-6.35, 5.0, -.28], [6.35, -5.0, Math.PI - .28]];
+  for (const [x, z, angle] of telescopePositions) {
+    buildTelescope(x, z, angle);
+    const [wx, wz] = polar(phi, RC + x, z);
+    col(wx, wz, 1.55, 1.55, -phi);
+  }
 
   // Framed star charts give the rear wall the character of a scholarly observatory.
   for (const x of [-7.1, 0, 7.1]) {
@@ -1148,8 +1154,8 @@ function buildWorldsObservatory() {
 
   // Keep the heavy central instrument and globe plinths solid while leaving clear walking lanes.
   col(cx, cz, 5.1, 5.1, -phi);
-  for (const x of [-7.15, 7.15]) {
-    const [wx, wz] = polar(phi, RC, x);
+  for (const [x, z] of globePositions) {
+    const [wx, wz] = polar(phi, RC + x, z);
     col(wx, wz, 1.9, 1.9, -phi);
   }
 }
@@ -1222,9 +1228,14 @@ function buildAlchemyHall() {
       handle.rotation.y = a;
     }
   }
+  const cauldronPositions = [[-3.25, -4.1, .92], [3.15, 4.0, 1.08], [3.5, -4.0, .72]];
   cauldron(-3.25, -4.1, .92, emerald);
   cauldron(3.15, 4.0, 1.08, azure);
   cauldron(3.5, -4.0, .72, amber);
+  for (const [x, z, scale] of cauldronPositions) {
+    const [wx, wz] = polar(phi, RC + x, z);
+    col(wx, wz, 1.85 * scale, 1.85 * scale, -phi);
+  }
 
   // A tall copper distillation rig against the outer wall.
   cyl(room, darkMetal, 6.9, .18, 0, 1.05, 1.18, .3, 32);
@@ -1253,11 +1264,15 @@ function buildAlchemyHall() {
       cyl(room, brass, x, 2.02, z, .12, .12, .1, 16);
     }
   }
-  sideBench(-10.15, emerald);
-  sideBench(10.15, azure);
+  const benchZPositions = [-10.15, 10.15];
+  for (const z of benchZPositions) {
+    sideBench(z, z < 0 ? emerald : azure);
+    const [wx, wz] = polar(phi, RC - 1.2, z);
+    col(wx, wz, 5.3, 1.15, -phi);
+  }
 
   // Wall shelving with ingredient jars, herbs and mineral samples.
-  for (const z of [-10.7, 10.7]) {
+  for (const z of [-9.4, 9.4]) {
     for (const y of [2.25, 4.35]) {
       part(room, new THREE.BoxGeometry(1.15, .16, 4.8), darkWood, 5.35, y, z);
       for (let i = 0; i < 5; i++) {
@@ -1559,7 +1574,7 @@ function buildClockTower() {
     ring.rotation.x=Math.PI/2;
   }
   // Collision around the small central base and the four architectural piers.
-  col(cx,cz,1.9,1.9,0);
+  col(cx,cz,3.35,3.35,0);
   for(const [x,z] of [[-6.6,-10.2],[-6.6,10.2],[6.6,-10.2],[6.6,10.2]]){
     const [wx,wz]=polar(phi,RC+x,z); col(wx,wz,1.35,1.35,0);
   }
