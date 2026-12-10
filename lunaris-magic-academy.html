@@ -1183,6 +1183,89 @@ buildMageTomb();
 // ───────── Spirit Chamber: ancestral souls and a living spirit core ─────────
 const spiritWraiths = [];
 let spiritCore = null;
+// Subtle alpha falloff for the spirit shrouds: opaque at the shoulders, dissolving below.
+function makeSpiritVeilAlphaMap() {
+  const S = 128, canvas = document.createElement('canvas');
+  canvas.width = canvas.height = S;
+  const g = canvas.getContext('2d');
+  const fade = g.createLinearGradient(0, 0, 0, S);
+  fade.addColorStop(0, 'rgba(255,255,255,0.88)');
+  fade.addColorStop(.34, 'rgba(255,255,255,0.72)');
+  fade.addColorStop(.62, 'rgba(255,255,255,0.28)');
+  fade.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = fade; g.fillRect(0, 0, S, S);
+  // A broken, irregular hem rather than a clean geometric cutoff.
+  for ( (let i = 0; i < 24; i++) {
+    const x = i * S / 24, w = S / 24 + 2, h = 5 + ((i * 17) % 13);
+    g.clearRect(x, S - h, w, h);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.needsUpdate = true;
+  return texture;
+}
+
+// Small hand-painted blue flame sheet shared by all six wall braziers.
+function makeSpiritFlameTexture() {
+  const S = 128, canvas = document.createElement('canvas');
+  canvas.width = S; canvas.height = S;
+  const g = canvas.getContext('2d');
+  const glow = g.createRadialGradient(64, 73, 3, 64, 65, 60);
+  glow.addColorStop(0, 'rgba(225,250,255,1)');
+  glow.addColorStop(.22, 'rgba(105,205,255,.96)');
+  glow.addColorStop(.55, 'rgba(35,115,220,.58)');
+  glow.addColorStop(1, 'rgba(10,35,90,0)');
+  g.fillStyle = glow; g.fillRect(0, 0, S, S);
+  g.globalCompositeOperation = 'destination-in';
+  const flame = g.createLinearGradient(0, 8, 0, 120);
+  flame.addColorStop(0, 'rgba(255,255,255,0)');
+  flame.addColorStop(.2, 'rgba(255,255,255,.85)');
+  flame.addColorStop(.72, 'rgba(255,255,255,1)');
+  flame.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = flame;
+  g.beginPath(); g.moveTo(64, 7); g.bezierCurveTo(94, 38, 89, 78, 64, 119);
+  g.bezierCurveTo(38, 83, 35, 42, 64, 7); g.fill();
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.needsUpdate = true;
+  return texture;
+}
+
+// Low-contrast smoke stain for the masonry immediately above each brazier.
+function makeSpiritSootTexture() {
+  const S = 128, canvas = document.createElement('canvas');
+  canvas.width = canvas.height = S;
+  const g = canvas.getContext('2d');
+  const stain = g.createRadialGradient(64, 65, 5, 64, 65, 60);
+  stain.addColorStop(0, 'rgba(5,7,12,.62)');
+  stain.addColorStop(.38, 'rgba(8,10,16,.34)');
+  stain.addColorStop(1, 'rgba(8,10,16,0)');
+  g.fillStyle = stain; g.fillRect(0, 0, S, S);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.needsUpdate = true;
+  return texture;
+}
+
+// One restrained floor-hugging fog sheet; animated by a slow texture drift.
+function makeSpiritFogTexture() {
+  const S = 256, canvas = document.createElement('canvas');
+  canvas.width = canvas.height = S;
+  const g = canvas.getContext('2d');
+  g.clearRect(0, 0, S, S);
+  for (let i = 0; i < 34; i++) {
+    const x = (i * 73) % S, y = (i * 137) % S;
+    const r = 18 + (i * 19) % 54;
+    const cloud = g.createRadialGradient(x, y, 0, x, y, r);
+    cloud.addColorStop(0, 'rgba(205,224,245,.16)');
+    cloud.addColorStop(.55, 'rgba(175,199,226,.075)');
+    cloud.addColorStop(1, 'rgba(150,180,215,0)');
+    g.fillStyle = cloud; g.fillRect(x-r, y-r, r*2, r*2);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(1.8, 1.4);
+  texture.needsUpdate = true;
+  return texture;
+}
+
 function buildSpiritChamber() {
   const phi = ROOM_STEP;
   const [cx, cz] = polar(phi, RC, 0);
@@ -1191,11 +1274,15 @@ function buildSpiritChamber() {
   room.rotation.y = -phi;
   scene.add(room);
 
-  const obsidian = M(0x171a24, { roughness: .78, metalness: .22 });
-  const stone = M(0x343744, { roughness: .88, metalness: .12 });
-  const silver = M(0x9ba9bb, { metalness: .72, roughness: .3 });
-  const blue = M(0x65baff, { emissive: 0x287bd2, emissiveIntensity: 1.35, roughness: .22 });
-  const violet = M(0x9a72d5, { emissive: 0x57318e, emissiveIntensity: 1.1, roughness: .25 });
+  const stoneTexture = makeStoneTexture('#777b80', 3);
+  const paleStone = M(0x777b80, { map: stoneTexture, roughness: .96, metalness: .02 });
+  const wornStone = M(0x555b63, { map: makeStoneTexture('#555b63', 2), roughness: .98 });
+  const darkStone = M(0x202630, { roughness: .92 });
+  const iron = M(0x252b34, { roughness: .72, metalness: .68 });
+  const frost = M(0xd9e5ed, { emissive: 0x526779, emissiveIntensity: .12, roughness: .88, transparent: true, opacity: .42 });
+  const eyeGlow = M(0x7bbcff, { color: 0x7bbcff, emissive: 0x397dca, emissiveIntensity: .62, roughness: .28 });
+  const coreBlue = M(0x65baff, { emissive: 0x287bd2, emissiveIntensity: 1.15, roughness: .24 });
+  const coreViolet = M(0x9a72d5, { emissive: 0x57318e, emissiveIntensity: .82, roughness: .28 });
 
   const part = (parent, geometry, material, x, y, z, cast = true) => {
     const mesh = new THREE.Mesh(geometry, material);
@@ -1208,91 +1295,293 @@ function buildSpiritChamber() {
   const boxPart = (parent, material, x, y, z, w, h, d) =>
     part(parent, new THREE.BoxGeometry(w, h, d), material, x, y, z);
   const orb = (parent, material, x, y, z, radius) =>
-    part(parent, new THREE.SphereGeometry(radius, 20, 14), material, x, y, z);
+    part(parent, new THREE.SphereGeometry(radius, 14, 10), material, x, y, z);
+  const localToWorld = (x, z) => {
+    const p = polar(phi, RC + x, z);
+    return p;
+  };
+  const addCol = (x, z, w, d) => {
+    const [wx, wz] = localToWorld(x, z);
+    col(wx, wz, w, d, -phi);
+  };
 
-  // Central levitating soul crystal and its restrained orbital rings.
-  const dais = part(room, new THREE.CylinderGeometry(2.15, 2.45, .55, 12), obsidian, 0, .28, 0);
-  const daisTrim = part(room, new THREE.TorusGeometry(2.05, .09, 8, 64), silver, 0, .58, 0, false);
-  daisTrim.rotation.x = Math.PI / 2;
-  for (const radius of [1.35, 1.8, 2.25]) {
-    const ring = part(room, new THREE.TorusGeometry(radius, .035, 8, 64), blue, 0, .72, 0, false);
-    ring.rotation.x = Math.PI / 2;
-  }
+  // Central memorial plinth and the levitating crystal.
+  const dais = part(room, new THREE.CylinderGeometry(2.2, 2.48, .58, 16), wornStone, 0, .29, 0);
+  const daisCap = part(room, new THREE.CylinderGeometry(2.05, 2.16, .12, 48), paleStone, 0, .62, 0);
+  const frostRim = part(room, new THREE.TorusGeometry(2.12, .055, 6, 64), frost, 0, .69, 0, false);
+  frostRim.rotation.x = Math.PI / 2;
+
   const coreGroup = new THREE.Group();
-  coreGroup.position.set(0, 3.15, 0);
+  coreGroup.position.set(0, 3.05, 0);
   room.add(coreGroup);
-  const core = part(coreGroup, new THREE.OctahedronGeometry(1.05, 1), blue, 0, 0, 0, false);
-  core.scale.set(.82, 1.35, .82);
-  orb(coreGroup, violet, 0, 0, 0, .48);
-  const halo = part(coreGroup, new THREE.TorusGeometry(1.48, .045, 8, 72), silver, 0, 0, 0, false);
+  const core = part(coreGroup, new THREE.OctahedronGeometry(1.02, 1), coreBlue, 0, 0, 0, false);
+  core.scale.set(.82, 1.38, .82);
+  orb(coreGroup, coreViolet, 0, 0, 0, .43);
+  const halo = part(coreGroup, new THREE.TorusGeometry(1.42, .035, 7, 64), paleStone, 0, 0, 0, false);
   halo.rotation.x = Math.PI / 2.7;
-  const halo2 = part(coreGroup, new THREE.TorusGeometry(1.72, .035, 8, 72), blue, 0, 0, 0, false);
+  const halo2 = part(coreGroup, new THREE.TorusGeometry(1.68, .026, 7, 64), coreBlue, 0, 0, 0, false);
   halo2.rotation.set(.8, .35, .2);
   spiritCore = coreGroup;
 
-  // Four hooded stone wardens. One source of truth drives both meshes and collision.
-  const wardenPositions = [[-6.5,-8.8,.7],[6.5,-8.8,-.7],[-6.5,8.8,-.7],[6.5,8.8,.7]];
+  // The reflection is a single mirrored clone, kept in sync at render time.
+  const reflection = coreGroup.clone(true);
+  reflection.traverse(node => {
+    if (node.isMesh) {
+      node.material = node.material.clone();
+      node.material.transparent = true;
+      node.material.opacity = .25;
+      node.material.depthWrite = false;
+      node.material.emissiveIntensity *= .42;
+    }
+  });
+  reflection.scale.y = -1;
+  reflection.position.y = 1.36 - coreGroup.position.y;
+  room.add(reflection);
+  reflection.onBeforeRender = () => {
+    reflection.position.y = 1.36 - coreGroup.position.y;
+    reflection.rotation.copy(coreGroup.rotation);
+  };
+
+  const waterTexture = makeSpiritFogTexture();
+  waterTexture.repeat.set(1, 1);
+  const waterMat = M(0x17212d, { map: waterTexture, transparent: true, opacity: .32, roughness: .2, metalness: .22, depthWrite: false, side: THREE.DoubleSide });
+  const water = part(room, new THREE.CircleGeometry(4.35, 64), waterMat, 0, .69, 0, false);
+  water.rotation.x = -Math.PI / 2;
+  water.onBeforeRender = () => {
+    const t = performance.now() * .000035;
+    waterTexture.offset.set(Math.sin(t) * .012, Math.cos(t * .73) * .009);
+    water.rotation.z = Math.sin(t * .5) * .006;
+  };
+
+  // Four carved wardens: pleated stone robes, hooded voids, hands and planted swords.
+  const wardenPositions = [[-7.7,-5.65,.48],[7.7,-5.65,-.48],[-7.7,5.65,-.48],[7.7,5.65,.48]];
+  const robeProfile = [
+    new THREE.Vector2(.42, 0), new THREE.Vector2(.5, .16), new THREE.Vector2(.46, .42),
+    new THREE.Vector2(.4, .78), new THREE.Vector2(.35, 1.18), new THREE.Vector2(.32, 1.58),
+    new THREE.Vector2(.35, 1.95), new THREE.Vector2(.42, 2.28), new THREE.Vector2(.49, 2.52)
+  ];
+  const hoodProfile = [
+    new THREE.Vector2(.42, 0), new THREE.Vector2(.46, .12), new THREE.Vector2(.44, .34),
+    new THREE.Vector2(.38, .57), new THREE.Vector2(.27, .78), new THREE.Vector2(.08, .91),
+    new THREE.Vector2(0, .94)
+  ];
+  const bladeMat = M(0x59636e, { metalness: .58, roughness: .48 });
   for (const [x, z, rot] of wardenPositions) {
     const warden = new THREE.Group();
-    warden.position.set(x, 0, z);
+    warden.position.set(x, .72, z);
     warden.rotation.y = rot;
     room.add(warden);
-    boxPart(warden, obsidian, 0, .38, 0, 1.75, .7, 1.75);
-    part(warden, new THREE.CylinderGeometry(.38, .62, 2.55, 8), stone, 0, 2.0, 0);
-    const hood = part(warden, new THREE.ConeGeometry(.72, 1.15, 8), obsidian, 0, 3.72, 0);
-    const face = part(warden, new THREE.SphereGeometry(.34, 16, 12), silver, 0, 3.0, .23);
-    face.scale.set(.78, 1.1, .5);
-    for (const ex of [-.13,.13]) orb(warden, blue, ex, 3.06, .48, .055);
-    boxPart(warden, silver, 0, 1.12, .48, .12, 1.45, .12);
+
+    // Square eroded footing with restrained pale chips around its upper edge.
+    boxPart(warden, wornStone, 0, .16, 0, 1.62, .32, 1.62);
+    boxPart(warden, paleStone, 0, .34, 0, 1.48, .08, 1.48);
+    const robe = part(warden, new THREE.LatheGeometry(robeProfile, 24), paleStone, 0, .39, 0);
+    robe.scale.set(1.08, 1, 1.08);
+
+    // Shoulder mantle and hood surround a deep, unlit face cavity.
+    const shoulders = part(warden, new THREE.SphereGeometry(.57, 18, 12), paleStone, 0, 2.62, 0);
+    shoulders.scale.set(1.34, .48, .82);
+    const hood = part(warden, new THREE.LatheGeometry(hoodProfile, 24), wornStone, 0, 2.62, 0);
+    hood.scale.set(1.08, 1.12, 1.0);
+    const voidFace = orb(warden, darkStone, 0, 2.92, .29, .31);
+    voidFace.scale.set(.9, 1.12, .34);
+    for (const ex of [-.115, .115]) {
+      const eye = orb(warden, eyeGlow, ex, 2.98, .565, .035);
+      eye.scale.set(1.2, .72, .55);
+    }
+
+    // Arms slope inward so both stone hands meet the sword pommel.
+    for (const side of [-1, 1]) {
+      const upperArm = part(warden, new THREE.CylinderGeometry(.105, .14, .78, 10), paleStone, side * .49, 2.05, .12);
+      upperArm.rotation.z = -side * .34;
+      const hand = orb(warden, paleStone, side * .18, 1.62, .53, .16);
+      hand.scale.set(.82, .9, .72);
+    }
+    // A narrow blade planted point-down into the footing; crossguard and grip remain visible.
+    const sword = part(warden, new THREE.BoxGeometry(.105, 1.22, .055), bladeMat, 0, .93, .57);
+    const point = part(warden, new THREE.ConeGeometry(.075, .25, 4), bladeMat, 0, .20, .57);
+    point.rotation.x = Math.PI;
+    boxPart(warden, iron, 0, 1.57, .57, .62, .075, .12);
+    const grip = part(warden, new THREE.CylinderGeometry(.055, .055, .28, 8), iron, 0, 1.75, .57);
+    grip.rotation.z = Math.PI / 2;
+    const pommel = orb(warden, iron, 0, 1.91, .57, .09);
+
+    // Hairline weathering marks are limited to shoulders and footing, not broad black cracks.
+    const scarMat = M(0x414a52, { roughness: 1 });
+    for (let k = 0; k < 3; k++) {
+      const scar = part(warden, new THREE.BoxGeometry(.018, .28 + k * .05, .012), scarMat,
+        -.48 + k * .17, 2.63 + (k % 2) * .08, .39, false);
+      scar.rotation.z = -.22 + k * .13;
+    }
+    const baseChip = part(warden, new THREE.BoxGeometry(.22, .025, .035), paleStone, .48, .405, .55, false);
+    baseChip.rotation.y = .3;
   }
 
-  // Six translucent spirits float around the core on independent paths.
+  // Six shrouded spirits: one lathed silhouette and a gradual alpha dissolve.
+  const veilAlpha = makeSpiritVeilAlphaMap();
+  const veilMaterials = [
+    M(0x9cbbd2, { map: null, alphaMap: veilAlpha, transparent: true, opacity: .42, roughness: .8, depthWrite: false, side: THREE.DoubleSide }),
+    M(0x9b91bd, { alphaMap: veilAlpha, transparent: true, opacity: .36, roughness: .85, depthWrite: false, side: THREE.DoubleSide })
+  ];
+  const veilProfile = [
+    new THREE.Vector2(.035, -1.12), new THREE.Vector2(.16, -1.02), new THREE.Vector2(.34, -.78),
+    new THREE.Vector2(.46, -.48), new THREE.Vector2(.48, -.12), new THREE.Vector2(.44, .22),
+    new THREE.Vector2(.39, .48), new THREE.Vector2(.3, .7), new THREE.Vector2(.17, .84),
+    new THREE.Vector2(0, .9)
+  ];
   for (let i = 0; i < 6; i++) {
     const ghost = new THREE.Group();
     const angle = i * Math.PI / 3;
-    const radius = 4.2 + (i % 2) * .7;
-    ghost.position.set(Math.cos(angle) * radius, 2.4 + (i % 3) * .55, Math.sin(angle) * radius);
+    const radius = 4.15 + (i % 2) * .62;
+    const baseY = 2.32 + (i % 3) * .42;
+    ghost.position.set(Math.cos(angle) * radius, baseY, Math.sin(angle) * radius);
     room.add(ghost);
-    const veil = M(i % 2 ? 0x9c8be8 : 0x77caff, { emissive: i % 2 ? 0x50358c : 0x236ca5, emissiveIntensity: 1.05, transparent: true, opacity: .34, roughness: .18, depthWrite: false, side: THREE.DoubleSide });
-    const torso = part(ghost, new THREE.SphereGeometry(.48, 18, 14), veil, 0, .15, 0, false);
-    torso.scale.set(.72, 1.15, .52);
-    part(ghost, new THREE.ConeGeometry(.42, .82, 18), veil, 0, .68, 0, false);
-    const tail = part(ghost, new THREE.ConeGeometry(.34, 1.05, 16), veil, 0, -.62, 0, false);
-    tail.rotation.x = Math.PI;
-    for (const ex of [-.14,.14]) orb(ghost, blue, ex, .28, .37, .045);
-    spiritWraiths.push({ group: ghost, angle, radius, phase: i * 1.7, baseY: 2.4 + (i % 3) * .55 });
+    const gownGeometry = new THREE.LatheGeometry(veilProfile, 20);
+    const pos = gownGeometry.attributes.position;
+    const hem = [];
+    for (let v = 0; v < pos.count; v++) {
+      const y = pos.getY(v);
+      if (y < -.72) {
+        const a = Math.atan2(pos.getZ(v), pos.getX(v));
+        hem.push({ index: v, y, phase: a * 2.1 + i * .8, amplitude: .035 + ((v * 7) % 5) * .004 });
+      }
+    }
+    const gown = part(ghost, gownGeometry, veilMaterials[i % 2], 0, 0, 0, false);
+    gown.onBeforeRender = () => {
+      const t = performance.now() * .001;
+      for (const v of hem) pos.setY(v.index, v.y + Math.sin(t * .7 + v.phase) * v.amplitude);
+      pos.needsUpdate = true;
+      gownGeometry.computeVertexNormals();
+    };
+    spiritWraiths.push({ group: ghost, angle, radius, phase: i * 1.7, baseY, veil: gown });
   }
 
-  // Cold wall braziers and silver architectural accents.
-  for (const z of [-11.95, 11.95]) {
-    for (const x of [-5.6, 0, 5.6]) {
-      boxPart(room, obsidian, x, 3.0, z, .5, 1.25, .5);
-      const flame = orb(room, blue, x, 3.85, z, .24);
-      flame.scale.set(.72, 1.55, .72);
-      part(room, new THREE.TorusGeometry(.38, .055, 8, 28), silver, x, 3.2, z, false);
+  // Six wall-mounted iron bowls, crossed blue flame sheets, and soot above each bowl.
+  const flameTexture = makeSpiritFlameTexture();
+  const sootTexture = makeSpiritSootTexture();
+  const flameMat = new THREE.MeshStandardMaterial({
+    color: 0x6bbdff, emissive: 0x267ed1, emissiveMap: flameTexture,
+    map: flameTexture, transparent: true, opacity: .82, emissiveIntensity: .88,
+    depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending
+  });
+  const sootMat = new THREE.MeshBasicMaterial({ map: sootTexture, transparent: true, opacity: .7, depthWrite: false, side: THREE.DoubleSide });
+  const braziers = [];
+  for (const zSide of [-1, 1]) {
+    for (const x of [-8, 0, 8]) {
+      const z = zSide * 8.38;
+      const mount = boxPart(room, iron, x, 2.48, zSide * 8.05, .22, .62, .28);
+      const stem = part(room, new THREE.CylinderGeometry(.045, .075, .72, 8), iron, x, 2.86, zSide * 8.16);
+      const bowl = part(room, new THREE.CylinderGeometry(.22, .13, .18, 12, 1, true), iron, x, 3.22, z, true);
+      const lip = part(room, new THREE.TorusGeometry(.2, .035, 6, 20), iron, x, 3.32, z, false);
+      lip.rotation.x = Math.PI / 2;
+      const flameGroup = new THREE.Group();
+      flameGroup.position.set(x, 3.62, z);
+      room.add(flameGroup);
+      for (const angle of [-Math.PI / 4, Math.PI / 4]) {
+        const sheet = part(flameGroup, new THREE.PlaneGeometry(.34, .82), flameMat, 0, 0, 0, false);
+        sheet.rotation.y = angle;
+      }
+      const soot = part(room, new THREE.PlaneGeometry(1.15, .78), sootMat, x, 4.24, zSide * 8.67, false);
+      if (zSide < 0) soot.rotation.y = Math.PI;
+      braziers.push({ flameGroup, flameMat, phase: x * .17 + zSide });
     }
   }
-  for (const z of [-9.8, 9.8]) {
-    boxPart(room, stone, -7.85, 3.65, z, .65, 7.3, .65);
-    for (const y of [1.0, 6.2]) boxPart(room, silver, -7.85, y, z, .82, .12, .82);
-    const [px, pz] = polar(phi, RC - 7.85, z);
-    col(px, pz, .9, .9, -phi);
+  braziers.forEach(item => {
+    item.flameGroup.onBeforeRender = () => {
+      const t = performance.now() * .001;
+      item.flameGroup.scale.y = .92 + Math.sin(t * 5.2 + item.phase) * .08;
+      item.flameMat.emissiveIntensity = .72 + (Math.sin(t * 7 + item.phase) + 1) * .12;
+    };
+  });
+
+  // Shallow funerary niches on both long walls, batched as instanced meshes.
+  const nichePositions = [];
+  for (const side of [-1, 1]) for (const x of [-10, -7, -4, -1, 2, 5, 8, 10.5]) nichePositions.push([x, side * 8.52, side]);
+  const nicheBack = new THREE.InstancedMesh(new THREE.BoxGeometry(1.05, 1.45, .16), darkStone, nichePositions.length);
+  const nicheFrame = new THREE.InstancedMesh(new THREE.BoxGeometry(1.2, .09, .28), paleStone, nichePositions.length * 2);
+  const urnGeometry = new THREE.CylinderGeometry(.12, .18, .34, 8);
+  const urns = new THREE.InstancedMesh(urnGeometry, wornStone, 10);
+  const inscription = new THREE.InstancedMesh(new THREE.BoxGeometry(.34, .018, .018), wornStone, 36);
+  const dummy = new THREE.Object3D();
+  nichePositions.forEach(([x, z, side], i) => {
+    dummy.position.set(x, 3.25, z - side * .075); dummy.rotation.set(0, side < 0 ? 0 : Math.PI, 0); dummy.updateMatrix();
+    nicheBack.setMatrixAt(i, dummy.matrix);
+    for (let j = 0; j < 2; j++) {
+      dummy.position.set(x, 4.02 - j * 1.53, z - side * .11);
+      dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+      nicheFrame.setMatrixAt(i * 2 + j, dummy.matrix);
+    }
+    if (i < 10) {
+      dummy.position.set(x + (i % 2 ? .12 : -.1), 3.08, z - side * .24);
+      dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+      urns.setMatrixAt(i, dummy.matrix);
+    }
+    // Three short incised strokes stand in for names without readable text.
+    for (let j = 0; j < 2; j++) {
+      const index = i * 2 + j;
+      dummy.position.set(x - .12 + j * .18, 2.72, z - side * .16);
+      dummy.scale.set(.55 + ((i + j) % 3) * .18, 1, 1); dummy.updateMatrix();
+      inscription.setMatrixAt(index, dummy.matrix);
+    }
+  });
+  nicheBack.instanceMatrix.needsUpdate = true;
+  nicheFrame.instanceMatrix.needsUpdate = true;
+  urns.instanceMatrix.needsUpdate = true;
+  inscription.instanceMatrix.needsUpdate = true;
+  room.add(nicheBack, nicheFrame, urns, inscription);
+
+  // A sparse, deliberately irregular ring of offerings, batched by material.
+  const candleGeo = new THREE.CylinderGeometry(.055, .075, .28, 7);
+  const candleWax = M(0xb8ad98, { roughness: .94 });
+  const candles = new THREE.InstancedMesh(candleGeo, candleWax, 12);
+  const driedPetals = new THREE.InstancedMesh(new THREE.SphereGeometry(.11, 6, 4), M(0x78665d, { roughness: 1 }), 16);
+  const foldedNotes = new THREE.InstancedMesh(new THREE.BoxGeometry(.22, .018, .16), M(0x8b806f, { roughness: .98 }), 8);
+  const offerings = [
+    [-2.9,-2.5],[-3.5,.8],[-2.1,3.1],[2.8,-2.8],[3.4,.7],[2.2,3.3],
+    [-4.2,-1.4],[4.25,1.7],[-1.1,-4.0],[1.3,4.05]
+  ];
+  offerings.forEach(([x,z],i) => {
+    dummy.position.set(x,.17,z); dummy.rotation.set(0, i * .71, 0); dummy.scale.set(1, .62 + (i%3)*.12, 1); dummy.updateMatrix();
+    if (i < 8) candles.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(x + .25, .09, z - .16); dummy.rotation.set(.1, i * 1.13, .2); dummy.scale.set(1,1,1); dummy.updateMatrix();
+    driedPetals.setMatrixAt(i, dummy.matrix);
+    if (i < 8) {
+      dummy.position.set(x - .18, .055, z + .22); dummy.rotation.set(0, i * .83, 0); dummy.scale.set(1,1,1); dummy.updateMatrix();
+      foldedNotes.setMatrixAt(i, dummy.matrix);
+    }
+  });
+  candles.count = 8;
+  driedPetals.count = offerings.length;
+  foldedNotes.count = 8;
+  candles.instanceMatrix.needsUpdate = true;
+  driedPetals.instanceMatrix.needsUpdate = true;
+  foldedNotes.instanceMatrix.needsUpdate = true;
+  room.add(candles, driedPetals, foldedNotes);
+
+  // Frost traces the plinth and column feet without adding another transparent layer.
+  const frostBases = part(room, new THREE.TorusGeometry(2.42, .035, 5, 64), frost, 0, .12, 0, false);
+  frostBases.rotation.x = Math.PI / 2;
+
+  // Two structural columns reuse the academy's canonical pillar builder.
+  for (const x of [-10.4, 10.4]) {
+    const [wx, wz] = localToWorld(x, 0);
+    pillar(wx, wz, 0, 6.6, .52);
   }
 
-  // Eighteen drifting motes create depth without a costly particle system.
-  const moteMaterial = M(0x8acbff, { emissive: 0x438bd0, emissiveIntensity: 1.5, transparent: true, opacity: .78, roughness: .2 });
-  for (let i = 0; i < 18; i++) {
-    const a = i * 2.399963, radius = 2.8 + (i % 4) * .72;
-    const mote = orb(room, moteMaterial, Math.cos(a) * radius, 1.2 + (i % 5) * .72, Math.sin(a) * radius, .075 + (i % 3) * .025);
-    spiritWraiths.push({ mote, angle: a, radius, phase: i * .83, baseY: 1.2 + (i % 5) * .72 });
-  }
+  // One low fog sheet, densest at the memorial, with a very slow drift.
+  const fogTexture = makeSpiritFogTexture();
+  const fogMaterial = new THREE.MeshBasicMaterial({ map: fogTexture, color: 0xc4d5e5, transparent: true, opacity: .42, depthWrite: false, side: THREE.DoubleSide });
+  const fog = part(room, new THREE.PlaneGeometry(23.8, 16.2), fogMaterial, 0, .13, 0, false);
+  fog.rotation.x = -Math.PI / 2;
+  fog.onBeforeRender = () => {
+    const t = performance.now() * .000012;
+    fogTexture.offset.set(Math.sin(t) * .025, Math.cos(t * .8) * .018);
+    fogMaterial.opacity = .37 + (Math.sin(t * 1.4) + 1) * .025;
+  };
 
-  // Keep the central plinth and wardens solid while preserving clear lanes.
-  col(cx, cz, 4.8, 4.8, -phi);
-  for (const [x, z] of wardenPositions) {
-    const [wx, wz] = polar(phi, RC + x, z);
-    col(wx, wz, 2.05, 2.05, -phi);
-  }
+  // Keep the memorial and four wardens solid; leave the lanes between them clear.
+  addCol(0, 0, 4.9, 4.9);
+  for (const [x, z] of wardenPositions) addCol(x, z, 1.9, 1.9);
 }
 buildSpiritChamber();
 
