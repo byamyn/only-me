@@ -1,0 +1,51 @@
+name: Validate game source
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "lunaris-magic-academy.html"
+      - ".github/workflows/validate-game.yml"
+  pull_request:
+    paths:
+      - "lunaris-magic-academy.html"
+      - ".github/workflows/validate-game.yml"
+  workflow_dispatch:
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Validate embedded scripts
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from html.parser import HTMLParser
+          import json
+          import re
+
+          source = Path("lunaris-magic-academy.html").read_text(encoding="utf-8")
+          scripts = list(re.finditer(r"<script\\b([^>]*)>(.*?)</script\\s*>", source, re.I | re.S))
+          openings = len(re.findall(r"<script\\b", source, re.I))
+          if not scripts or len(scripts) != openings:
+              raise SystemExit("Script tags are missing or unbalanced.")
+
+          for index, match in enumerate(scripts):
+              attrs, body = match.group(1), match.group(2).strip()
+              type_match = re.search(r"""\\btype\\s*=\\s*["']([^"']+)["']""", attrs, re.I)
+              script_type = type_match.group(1).lower() if type_match else "text/javascript"
+              if script_type == "importmap":
+                  json.loads(body)
+                  continue
+              if not body:
+                  continue
+              suffix = ".mjs" if script_type == "module" else ".js"
+              Path(f"/tmp/game-script-{index}{suffix}").write_text(body, encoding="utf-8")
+          PY
+          for script in /tmp/game-script-*; do
+            [ -f "$script" ] || continue
+            node --check "$script"
+          done
