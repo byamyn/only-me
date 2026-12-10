@@ -290,11 +290,11 @@ const HALF = 14 * Math.sin(Math.PI / 12), WC = HALF * 2;      // preserve the ex
 const CORRIDOR_START = HALL_R * Math.cos(Math.PI / 12) - .2;
 const ORIGINAL_CORRIDOR_START = 14 * Math.cos(Math.PI / 12) - .2;
 const CORRIDOR_LENGTH = (40 - ORIGINAL_CORRIDOR_START) * 1.4; // extend the main corridors by 40%
-const RIN = CORRIDOR_START + CORRIDOR_LENGTH, DEPTH = 14, RW = 20, RC = RIN + DEPTH / 2;
-const RR_IN = RIN + 4, RR_OUT = RIN + 10;
+const RIN = CORRIDOR_START + CORRIDOR_LENGTH, DEPTH = 17.5, RW = 25, RC = RIN + DEPTH / 2; // rooms +25% in both floor dimensions
+const RR_IN = RIN + 5, RR_OUT = RIN + 12.5; // widen and reposition the outer ring for the larger rooms
 const WALL_H = HALL_H, WALL_T = 1.2;
 const WALL_OFF = (WALL_T - .4) / 2;
-const WORLD_R = 76, PLAYER_R = .38, PLAYER_HEIGHT = 2.35;
+const WORLD_R = 78, PLAYER_R = .38, PLAYER_HEIGHT = 2.35; // include the expanded room corners in movement and minimap bounds
 const ROOMS = ['برج الساعة', 'قاعة العرش', 'حجرة الأرواح', 'ضريح الساحر', 'بوابة العوالم', 'قاعة الخيميائيين', 'قبو اللعنات', 'معبد الزمن'];
 const polar = (phi, r, t) => [Math.cos(phi) * r - Math.sin(phi) * t, Math.sin(phi) * r + Math.cos(phi) * t];
 const floorGeos = [];
@@ -551,7 +551,7 @@ function buildTorches() {
   for (let k = 0; k < 8; k++) {
     const phi = k * q;
     for (const [s, fraction] of [[-1, .32], [1, .72]]) torch(phi, CORRIDOR_START + CORRIDOR_LENGTH * fraction, s * HALF, -phi + s * Math.PI / 2); // staggered along the extended corridor
-    for (const t of [-5, 5]) torch(phi, RIN + DEPTH, t, -phi + Math.PI);                                                     // room back wall
+    for (const t of [-6.25, 6.25]) torch(phi, RIN + DEPTH, t, -phi + Math.PI);                                                     // room back wall
     const a = phi + q / 2;                                                                            // ring corridor, between rooms
     torch(a, RR_OUT, 0, -a + Math.PI);
   }
