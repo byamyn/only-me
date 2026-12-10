@@ -291,7 +291,7 @@ const CORRIDOR_START = HALL_R * Math.cos(Math.PI / 12) - .2;
 const ORIGINAL_CORRIDOR_START = 14 * Math.cos(Math.PI / 12) - .2;
 const CORRIDOR_LENGTH = (40 - ORIGINAL_CORRIDOR_START) * 1.4; // extend the main corridors by 40%
 const RIN = CORRIDOR_START + CORRIDOR_LENGTH, DEPTH = 17.5, RW = 25, RC = RIN + DEPTH / 2; // rooms +25% in both floor dimensions
-const RR_IN = RIN + 5, RR_OUT = RIN + 12.5; // widen and reposition the outer ring for the larger rooms
+const RR_IN = RIN + 5.5, RR_OUT = RIN + 11.5; // shift the ring outward while preserving its original 6 m width and ceiling height
 const WALL_H = HALL_H, WALL_T = 1.2;
 const WALL_OFF = (WALL_T - .4) / 2;
 const WORLD_R = 78, PLAYER_R = .38, PLAYER_HEIGHT = 2.35; // include the expanded room corners in movement and minimap bounds
