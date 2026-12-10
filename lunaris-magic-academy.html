@@ -1370,7 +1370,7 @@ function buildSpiritChamber() {
   reflection.onBeforeRender = () => {
     reflection.position.x = coreGroup.position.x;
     reflection.position.z = coreGroup.position.z;
-    reflection.position.y = .57 + Math.sin(performance.now() * .0007) * .008;
+    reflection.position.y = .57 - (coreGroup.position.y - 3.05) * .14 + Math.sin(performance.now() * .0007) * .008;
     reflection.rotation.copy(coreGroup.rotation);
   };
 
