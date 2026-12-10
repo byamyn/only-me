@@ -120,7 +120,7 @@ document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0c0806);
-const FOG_DENSITY = .018, FOV = 58, FOV_RUN = 64;
+const FOG_DENSITY = .018, FOV = 55, FOV_RUN = 59; // calmer lens with restrained running zoom
 scene.fog = new THREE.FogExp2(0x120b06, FOG_DENSITY);
 const camera = new THREE.PerspectiveCamera(FOV, innerWidth / innerHeight, .1, 120);
 camera.position.set(-7, 5, 0);
@@ -785,7 +785,7 @@ part(new THREE.BoxGeometry(.2, .55, .22), .2, .27, 0, mats.dark);
 part(new THREE.SphereGeometry(.055, 8, 6), 0, 1.78, -.31, mats.gold);
 part(new THREE.BoxGeometry(.82, 1.15, .12), 0, 1.08, .25, M(0x241832));
 // ───────── Input (physical key codes: WASD works on Arabic layout) ─────────
-const START_YAW = Math.PI / 2, START_PITCH = .3, START_DIST = 7.2, CAM_MIN = 2.2, CAM_MAX = 22;
+const START_YAW = Math.PI / 2, START_PITCH = .26, START_DIST = 7.8, CAM_MIN = 2.6, CAM_MAX = 18;
 let topView = false, topZoom = 1, topCx = 0, topCz = 0, topHalf = 20;
 let yaw = START_YAW, pitch = START_PITCH, lastX = 0, lastY = 0;
 let gy = heightAt(player.position.x, player.position.z);                                // smoothed ground height under the player
@@ -841,7 +841,7 @@ const pdist = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a.x -
 function dragLook(dx, dy) {
   if (topView) { const upp = topHalf * 2 / innerHeight; topCx -= dx * upp; topCz -= dy * upp; return; }
   resetting = false;
-  yaw += dx * .0085; pitch = clampPitch(pitch + dy * .006);
+  yaw += dx * .0065; pitch = clampPitch(pitch + dy * .0048);
 }
 lookEl.addEventListener('pointerdown', e => {
   lookEl.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -878,7 +878,7 @@ cv.addEventListener('click', () => { if (!coarse && !topView && mMoved < 5) { tr
 document.addEventListener('mousemove', e => {
   if (topView || document.pointerLockElement !== renderer.domElement) return;
   resetting = false;
-  yaw += e.movementX * .0045; pitch = clampPitch(pitch + e.movementY * .0042);
+  yaw += e.movementX * .0036; pitch = clampPitch(pitch + e.movementY * .0034);
 });
 $('reset').addEventListener('click', () => { if (topView) { topCx = topCz = 0; topZoom = 1; fitTop(); } else { resetting = true; pitch = START_PITCH; camDistWanted = START_DIST; } });
 $('view').addEventListener('click', toggleView);
@@ -1019,7 +1019,7 @@ function renderMiniMap() {
 }
 
 const clock = new THREE.Clock();
-const camTarget = new THREE.Vector3(), off = new THREE.Vector3(), rayOrigin = new THREE.Vector3(), ray = new THREE.Raycaster();
+const camTarget = new THREE.Vector3(), camFocus = new THREE.Vector3(player.position.x, gy + 1.45, player.position.z), camDesired = new THREE.Vector3(), off = new THREE.Vector3(), rayOrigin = new THREE.Vector3(), ray = new THREE.Raycaster();
 const RAY_OFFSETS = [0, -.35, .35];
 const lastCam = { x: NaN, y: 0, z: 0, yaw: 0, pitch: 0, dist: 0 }; // inputs of the last wall raycast
 let camAllowed = START_DIST;
@@ -1098,6 +1098,8 @@ function animate() {
   if (!topView) {
     // third-person camera: rigid orbit around the character, wall-safe, smooth zoom/FOV
     camTarget.set(p.x, gy + 1.45, p.z);
+    camFocus.lerp(camTarget, 1 - Math.exp(-dt * 8));
+    camTarget.copy(camFocus);
     const cp = Math.cos(pitch), sp = Math.sin(pitch);
     const dirX = -sy * cp, dirY = .45 + sp, dirZ = cy * cp;          // from target toward camera
     off.set(dirX, dirY, dirZ).normalize();
@@ -1121,13 +1123,14 @@ function animate() {
     const allowed = camAllowed;
     if (allowed < camDist) camDist = allowed;                         // snap in (never clip)
     else camDist += (allowed - camDist) * (1 - Math.exp(-dt * 4));    // ease out
-    camera.position.copy(camTarget).addScaledVector(off, camDist);
+    camDesired.copy(camTarget).addScaledVector(off, camDist);
+    camera.position.lerp(camDesired, 1 - Math.exp(-dt * 12));
     if (camera.position.y < gy + .35) camera.position.y = gy + .35;
     player.visible = camDist > 1.6;
     const lookUp = Math.max(0, -pitch) * 4;                         // tilt the view up toward the ceiling
     camera.lookAt(camTarget.x, camTarget.y + (camDist < 3 ? .25 : 0) + lookUp, camTarget.z);
     const wantFov = running && mag > .1 ? FOV_RUN : FOV;
-    fovNow += (wantFov - fovNow) * Math.min(1, dt * 5);
+    fovNow += (wantFov - fovNow) * (1 - Math.exp(-dt * 3.5));
     if (Math.abs(camera.fov - fovNow) > .01) { camera.fov = fovNow; camera.updateProjectionMatrix(); }
   } else {
     topCam.position.set(topCx, 60, topCz);
