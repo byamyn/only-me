@@ -617,6 +617,15 @@ function buildHallDome() {
     const g = new THREE.TorusGeometry(R - .2, .25, 6, 24, Math.PI / 2).scale(1, DOME_SQUASH, 1).rotateY(-(k + .5) * Math.PI / 4);
     add(g, 0, HALL_H, 0, mats.rib, false);
   }
+
+  // Three restrained bronze-gold inlay rings follow the existing dome curvature.
+  // They enrich the ceiling without replacing or intersecting its ribs and chandelier.
+  for (const radius of [11.4, 8.5, 5.4]) {
+    const surfaceY = HALL_H + Math.sqrt(R * R - radius * radius) * DOME_SQUASH;
+    const ring = new THREE.TorusGeometry(radius, .045, 6, 96).rotateX(Math.PI / 2);
+    add(ring, 0, surfaceY - .035, 0, mats.gold, false);
+  }
+
   add(new THREE.SphereGeometry(.7, 12, 8), 0, top - .3, 0, mats.rib, false);                     // central boss
   chandelier(0, 0, top - .6, [[3, 8.2, 16], [2, 9, 12], [1, 9.8, 8]]);
 }
