@@ -1191,14 +1191,21 @@ function renderMiniMap() {
   const previousFog = scene.fog;
   const previousShadows = renderer.shadowMap.enabled;
   const previousExposure = renderer.toneMappingExposure;
+  const previousPlayerVisibility = player.visible;
+  const ceilingVisibility = ceilings.map(mesh => mesh.visible);
   const mapFill = new THREE.AmbientLight(0xffffff, 1.6);
+
+  // A true architectural plan view needs an unobstructed view into every room.
+  // Hide only ceiling meshes for this render; the live world is restored immediately after.
   scene.fog = null;
   renderer.shadowMap.enabled = false;
   renderer.toneMappingExposure = 1.8;
+  player.visible = false;
+  for (const mesh of ceilings) mesh.visible = false;
   scene.add(mapFill);
 
   try {
-    // Render only the minimap-sized viewport to avoid a second full-resolution frame.
+    // Render the actual 3D scene from directly above, not a drawn/schematic layout.
     renderer.setScissorTest(true);
     renderer.setViewport(0, 0, size, size);
     renderer.setScissor(0, 0, size, size);
@@ -1213,6 +1220,8 @@ function renderMiniMap() {
   } finally {
     scene.remove(mapFill);
     mapFill.dispose();
+    for (let i = 0; i < ceilings.length; i++) ceilings[i].visible = ceilingVisibility[i];
+    player.visible = previousPlayerVisibility;
     scene.fog = previousFog;
     renderer.shadowMap.enabled = previousShadows;
     renderer.toneMappingExposure = previousExposure;
