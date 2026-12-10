@@ -403,21 +403,22 @@ function buildPortcullis(x, z, ang, hw, depth) {
   mount.add(gate);
   const faceX = depth / 2 + .22;
   const movingIron = [], movingGold = [], fixedStone = [], fixedIron = [];
-  const barW = .14, barD = .14, spacing = .58;
-  const count = Math.floor((hw * 2 - .34) / spacing) + 1;
-  const step = (hw * 2 - .34) / Math.max(1, count - 1);
+  const barW = .16, barD = .16, edgeInset = Math.min(.2, hw * .08), spacing = .52;
+  const clearWidth = Math.max(.5, hw * 2 - edgeInset * 2);
+  const count = Math.max(3, Math.ceil(clearWidth / spacing) + 1);
+  const step = clearWidth / (count - 1);
   for (let i = 0; i < count; i++) {
-    const lateral = -hw + .17 + i * step;
-    const archTop = DOOR_SPRING + Math.sqrt(Math.max(0, hw * hw - lateral * lateral)) - .12;
+    const lateral = -hw + edgeInset + i * step;
+    const archTop = Math.min(DOOR_SPRING + DOOR_RISE, HALL_H - .55) - .12 - (DOOR_RISE - Math.sqrt(Math.max(0, hw * hw - lateral * lateral)));
     const h = Math.max(1.35, archTop);
     movingIron.push(new THREE.BoxGeometry(barW, h, barD).translate(faceX, h / 2, lateral));
     movingGold.push(new THREE.BoxGeometry(barW * 1.12, .12, barD * 1.12).translate(faceX, h + .02, lateral));
   }
-  for (const y of [.24, 1.42]) movingIron.push(new THREE.BoxGeometry(.18, .18, hw * 2 - .12).translate(faceX, y, 0));
+  for (const y of [.24, 1.42]) movingIron.push(new THREE.BoxGeometry(.2, .2, hw * 2 - edgeInset).translate(faceX, y, 0));
   // Fixed guide channels and overhead pocket; only the grille itself travels.
   for (const side of [-1, 1]) {
-    fixedStone.push(new THREE.BoxGeometry(.28, 6.35, .24).translate(faceX, 3.17, side * (hw + .12)));
-    fixedIron.push(new THREE.BoxGeometry(.3, 6.25, .055).translate(faceX + .13, 3.17, side * (hw + .12)));
+    fixedStone.push(new THREE.BoxGeometry(.3, 6.35, .28).translate(faceX, 3.17, side * (hw + .14)));
+    fixedIron.push(new THREE.BoxGeometry(.32, 6.25, .06).translate(faceX + .16, 3.17, side * (hw + .14)));
   }
   fixedStone.push(new THREE.BoxGeometry(.58, .72, hw * 2 + .72).translate(faceX, 6.98, 0));
   fixedIron.push(new THREE.BoxGeometry(.64, .12, hw * 2 + .82).translate(faceX, 6.58, 0));
@@ -447,7 +448,8 @@ function setPortcullis(controller, open) {
 function doorParts(hw) {
   const key = hw.toFixed(2);
   if (doorCache.has(key)) return doorCache.get(key);
-  const hs = DOOR_SPRING + DOOR_RISE - hw, ow = hw + .7, fo = hw + .45;   // spring height, panel / frame outer half-width
+  const archTop = Math.min(DOOR_SPRING + DOOR_RISE, HALL_H - .55);
+  const hs = archTop - hw, jamb = .45, ow = hw + jamb + .22, fo = hw + jamb; // consistent jamb reveal and safe clearance below the wall crown
   const panel = new THREE.Shape();                                         // wall above the opening, arch cut out
   panel.moveTo(-ow, hs); panel.lineTo(-hw, hs);
   panel.absarc(0, hs, hw, Math.PI, 0, true);
