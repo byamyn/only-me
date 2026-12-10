@@ -669,8 +669,91 @@ function buildWorld() {
 buildWorld();
 flushBatches();
 
+// ───────── Central council table ─────────
+// A single, non-interactive prop: dark oak top, restrained bronze inlay and a carved stone pedestal.
+function makeCouncilTableTopTexture() {
+  const [canvas, ctx] = makeCanvas(512);
+  ctx.fillStyle = '#302016';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle oak grain, kept low-contrast so the engraved crest remains legible.
+  const rnd = seededRandom(47);
+  for (let i = 0; i < 180; i++) {
+    const y = rnd() * 512, x = rnd() * 512, length = 18 + rnd() * 170;
+    ctx.strokeStyle = rnd() > .5 ? 'rgba(174,125,72,.10)' : 'rgba(8,5,3,.18)';
+    ctx.lineWidth = .6 + rnd() * 1.4;
+    ctx.beginPath(); ctx.moveTo(x, y);
+    ctx.bezierCurveTo(x + length * .25, y - 3, x + length * .7, y + 3, x + length, y + (rnd() - .5) * 5);
+    ctx.stroke();
+  }
+
+  // A restrained engraved border and an eight-point academy medallion.
+  ctx.save();
+  ctx.translate(256, 256);
+  ctx.strokeStyle = 'rgba(177,135,77,.72)';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(0, 0, 188, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(177,135,77,.38)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(0, 0, 174, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(190,151,91,.62)';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 8;
+    const r = i % 2 ? 43 : 112;
+    ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r);
+  }
+  ctx.closePath(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.stroke();
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4, r = 145;
+    ctx.beginPath();
+    ctx.arc(Math.cos(a) * r, Math.sin(a) * r, 4, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+  return canvasTexture(canvas, { aniso: 8 });
+}
+
+function buildCouncilTable() {
+  const table = new THREE.Group();
+  table.position.y = DAIS_TOP;
+  const stone = mats.stone;
+  const bronze = M(0x80603a, { metalness: .58, roughness: .48 });
+  const oak = M(0x352317, { roughness: .72 });
+  const topMat = M(0xffffff, { map: makeCouncilTableTopTexture(), roughness: .76 });
+
+  const addPart = (geometry, material, y, cast = true) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.y = y;
+    mesh.castShadow = cast;
+    mesh.receiveShadow = true;
+    table.add(mesh);
+    return mesh;
+  };
+
+  // Broad flared stone foot and a single carved central support.
+  addPart(new THREE.CylinderGeometry(1.48, 1.62, .24, 40), stone, .12);
+  addPart(new THREE.CylinderGeometry(.82, 1.08, .86, 32), stone, .67);
+  addPart(new THREE.CylinderGeometry(1.22, 1.22, .16, 40), stone, 1.12);
+
+  // Thick circular oak slab; the separate top disc keeps the medallion on the upper face only.
+  addPart(new THREE.CylinderGeometry(2.98, 2.98, .34, 64), oak, 1.36);
+  const top = addPart(new THREE.CircleGeometry(2.91, 64), topMat, 1.535, false);
+  top.rotation.x = -Math.PI / 2;
+  const outerRim = addPart(new THREE.TorusGeometry(2.96, .055, 8, 64), bronze, 1.52, false);
+  outerRim.rotation.x = Math.PI / 2;
+  const innerRim = addPart(new THREE.TorusGeometry(2.72, .018, 6, 64), bronze, 1.538, false);
+  innerRim.rotation.x = Math.PI / 2;
+
+  scene.add(table);
+}
+buildCouncilTable();
+
 // ───────── Player: apprentice mage (faces -Z at rotation 0) ─────────
 const player = new THREE.Group();
+player.position.set(0, DAIS_TOP, 5.25); // spawn clear of the central council table
 scene.add(player);
 player.rotation.y = -Math.PI / 2; // faces the starting camera direction
 function part(geo, x, y, z, mat) {
@@ -690,7 +773,7 @@ part(new THREE.BoxGeometry(.82, 1.15, .12), 0, 1.08, .25, M(0x241832));
 const START_YAW = Math.PI / 2, START_PITCH = .3, START_DIST = 7.2, CAM_MIN = 2.2, CAM_MAX = 22;
 let topView = false, topZoom = 1, topCx = 0, topCz = 0, topHalf = 20;
 let yaw = START_YAW, pitch = START_PITCH, lastX = 0, lastY = 0;
-let gy = heightAt(0, 0);                                // smoothed ground height under the player
+let gy = heightAt(player.position.x, player.position.z);                                // smoothed ground height under the player
 let camDist = START_DIST, camDistWanted = START_DIST, resetting = false, fovNow = FOV;
 const zoomCam = f => { camDistWanted = THREE.MathUtils.clamp(camDistWanted * f, CAM_MIN, CAM_MAX); };
 const keys = {}, joy = { x: 0, y: 0 };
@@ -791,6 +874,8 @@ $('zout').addEventListener('click', () => setZoom(.8));
 const roomEl = $('room');
 function blocked(x, z) {
   if (x * x + z * z > WORLD_R * WORLD_R) return true;
+  // Keep the player outside the circular footprint of the central table.
+  if (Math.hypot(x, z) < 3.28 + PLAYER_R) return true;
   for (const c of colliders) {
     const dx = x - c.x, dz = z - c.z;
     if (dx * dx + dz * dz > c.r2) continue;
