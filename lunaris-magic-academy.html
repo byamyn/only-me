@@ -171,6 +171,25 @@ function canvasTexture(canvas, { repeat = null, aniso = 1 } = {}) {
   return t;
 }
 
+// Procedural astral panorama beneath the council's glass dome.
+function makeAstralGlassTexture() {
+  const [canvas, ctx] = makeCanvas(1024, 512), rand = seededRandom(73129);
+  const base = ctx.createLinearGradient(0, 0, 0, 512);
+  base.addColorStop(0, '#080d27'); base.addColorStop(.48, '#111638'); base.addColorStop(1, '#080b20');
+  ctx.fillStyle = base; ctx.fillRect(0, 0, 1024, 512);
+  for (const n of [{x:250,y:185,r:245,c:'75,73,190'},{x:620,y:270,r:290,c:'36,116,177'},{x:850,y:110,r:190,c:'111,54,157'}]) {
+    const glow = ctx.createRadialGradient(n.x,n.y,0,n.x,n.y,n.r);
+    glow.addColorStop(0, `rgba(${n.c},.24)`); glow.addColorStop(.48, `rgba(${n.c},.09)`); glow.addColorStop(1, `rgba(${n.c},0)`);
+    ctx.fillStyle = glow; ctx.fillRect(n.x-n.r,n.y-n.r,n.r*2,n.r*2);
+  }
+  for (let i=0;i<780;i++) {
+    const x=rand()*1024,y=rand()*512,r=.35+rand()*1.05,a=.25+rand()*.7;
+    ctx.fillStyle = `rgba(220,232,255,${a})`; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+    if (r>1.05 && i%7===0) { ctx.strokeStyle=`rgba(180,205,255,${a*.45})`; ctx.lineWidth=.7; ctx.beginPath(); ctx.moveTo(x-3,y); ctx.lineTo(x+3,y); ctx.moveTo(x,y-3); ctx.lineTo(x,y+3); ctx.stroke(); }
+  }
+  return canvasTexture(canvas,{aniso:4});
+}
+
 // ───────── Static geometry batching ─────────
 // Every static piece is queued, then merged into one mesh per material/shadow setting
 // (hundreds of draw calls → about ten).
@@ -223,7 +242,7 @@ function worldUV(g) {
 }
 function flushBatches() {
   for (const b of batches.values()) {
-    const ceiling = b.mat === mats.vault || b.mat === mats.rib;
+    const ceiling = b.mat === mats.vault || b.mat === mats.rib || b.mat === mats.domeGlass;
     if (b.mat === mats.wall || b.mat === mats.vault) b.geos.forEach(worldUV);
     const m = new THREE.Mesh(merge(b.geos), b.mat);
     m.castShadow = b.cast;
@@ -618,7 +637,7 @@ function chandelier(x, z, ceilingY, rings) {
 const DOME_SQUASH = .75;                    // dome height = HALL_R × this
 function buildHallDome() {
   const R = HALL_R + .3, top = HALL_H + R * DOME_SQUASH;
-  add(new THREE.SphereGeometry(R, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, DOME_SQUASH, 1), 0, HALL_H, 0, mats.vault, false);
+  add(new THREE.SphereGeometry(R, 64, 32, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, DOME_SQUASH, 1), 0, HALL_H, 0, mats.domeGlass, false);
   for (let k = 0; k < 8; k++) {
     const g = new THREE.TorusGeometry(R - .2, .25, 6, 24, Math.PI / 2).scale(1, DOME_SQUASH, 1).rotateY(-(k + .5) * Math.PI / 4);
     add(g, 0, HALL_H, 0, mats.rib, false);
@@ -672,6 +691,7 @@ function buildWorld() {
   mats.wax = M(0xeee0c0, { emissive: 0x663311, emissiveIntensity: .5, roughness: .6 });
   mats.flame = M(0xffd080, { emissive: 0xffa040, emissiveIntensity: 3 });
   mats.vault = mats.wall.clone(); mats.vault.side = THREE.DoubleSide;   // seen from inside
+  mats.domeGlass = M(0xffffff, { map: makeAstralGlassTexture(), emissive: 0x263c86, emissiveMap: makeAstralGlassTexture(), emissiveIntensity: .28, roughness: .2, metalness: .16, transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide });
   mats.rib = mats.stone.clone();
   mats.carpet = M(0xffffff, { map: makeCarpetTexture(), roughness: .95 });
   buildHall();
