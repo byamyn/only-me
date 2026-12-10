@@ -711,11 +711,7 @@ function buildRoomCeiling(phi) {
     [x, z] = polar(phi, RIN + .3 + (DEPTH - .6) * i / 6, 0);
     add(ribArch(vr - .1, true).scale(1, sy, 1), x, WALL_H, z, mats.rib, false, ang);
   }
-  [x, z] = polar(phi, RC, 0);
-  chandelier(x, z, top - .3, [[2.4, 5.6, 16], [1.4, 6.4, 10]]);
-}
-
-// Chandelier hanging from ceilingY: a chain plus iron rings [radius, height, candle count], candles on each ring.
+  // Keep the room vaults clear; no hanging chandeliers.
 function chandelier(x, z, ceilingY, rings) {
   const lowY = Math.min(...rings.map(r => r[1])), chain = ceilingY - lowY;
   add(new THREE.CylinderGeometry(.04, .04, chain, 6), x, lowY + chain / 2, z, mats.iron, false);
