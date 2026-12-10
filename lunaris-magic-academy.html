@@ -78,7 +78,7 @@ body.top #look{display:block;left:0;width:100%;height:100%}
 <div id="loading"><div><b>LUNARIS</b><span>جارٍ تجهيز أكاديمية السحر…</span></div></div>
 <div id="hud">
   <div id="minimap" role="button" tabindex="0" aria-expanded="false" aria-label="تكبير خريطة الأكاديمية وإظهار أسماء الأماكن"><canvas id="mapCanvas" width="232" height="232"></canvas></div>
-  <div id="room">Council Hall</div>
+  <div id="room">المجلس</div>
   <div id="hint">استكشف الأكاديمية · الطابق الأرضي</div>
   <div id="help">
     <span class="only-desktop">WASD للحركة · Shift للركض · V للمنظور العلوي · اسحب بالفأرة أو انقر للتحكم بالكاميرا · Q/E تدوير · R/F إمالة · Z/C تقريب · العجلة للتقريب · Esc لتحرير المؤشر</span>
@@ -395,17 +395,18 @@ function makeFloorTexture(size) {
 }
 
 // ───────── Radial layout: seven evenly spaced rooms around the central hall ─────────
- // Seven radial corridors connect the council hall to seven rooms; a continuous outer ring links them.
- // All room and corridor positions share one angular step, keeping doors, walls and ceilings aligned.
- const ROOM_COUNT = 7, ROOM_STEP = Math.PI * 2 / ROOM_COUNT;
- const HALL_R = 17.5, HALL_H = 7.5;
- const DOOR_SPRING = 1.8, DOOR_RISE = 4.8;
- const HALF = 14 * Math.sin(Math.PI / 12), WC = HALF * 2;
- const CORRIDOR_START = HALL_R * Math.cos(Math.PI / 12) - .2;
- const ORIGINAL_CORRIDOR_START = 14 * Math.cos(Math.PI / 12) - .2;
- const CORRIDOR_LENGTH = (40 - ORIGINAL_CORRIDOR_START) * 1.05;
- const RIN = CORRIDOR_START + CORRIDOR_LENGTH, DEPTH = 17.5, RW = 25, RC = RIN + DEPTH / 2;
-const RR_IN = RIN + 5.5, RR_OUT = RIN + 11.5; // shift the ring outward while preserving its original 6 m width and ceiling height
+// Seven radial corridors connect the council hall to seven rooms; a continuous outer ring links them.
+// One angular step controls the positions of doors, rooms, walls, torches and ceilings.
+const ROOM_COUNT = 7;
+const ROOM_STEP = (Math.PI * 2) / ROOM_COUNT;
+const HALL_R = 17.5, HALL_H = 7.5;
+const DOOR_SPRING = 1.8, DOOR_RISE = 4.8;
+const HALF = 14 * Math.sin(Math.PI / 12), WC = HALF * 2; // keep the established corridor width
+const CORRIDOR_START = HALL_R * Math.cos(Math.PI / 12) - .2;
+const ORIGINAL_CORRIDOR_START = 14 * Math.cos(Math.PI / 12) - .2;
+const CORRIDOR_LENGTH = (40 - ORIGINAL_CORRIDOR_START) * 1.05;
+const RIN = CORRIDOR_START + CORRIDOR_LENGTH, DEPTH = 17.5, RW = 25, RC = RIN + DEPTH / 2;
+const RR_IN = RIN + 5.5, RR_OUT = RIN + 11.5; // preserve the 6 m outer ring passage
 const WALL_H = HALL_H, WALL_T = 1.2;
 const WALL_OFF = (WALL_T - .4) / 2;
 const WORLD_R = 71, PLAYER_R = .38, PLAYER_HEIGHT = 2.35; // fit the compacted layout while clearing the outer room corners
@@ -766,12 +767,22 @@ function buildVaults() {
   for (let k = 0; k < ROOM_COUNT; k++) buildRoomCeiling(k * ROOM_STEP);
   // Ring vault segments occupy only the seven gaps between adjacent rooms.
   const q = ROOM_STEP, rho = (RR_IN + RR_OUT) / 2, rr = (RR_OUT - RR_IN) / 2 + .1;
-  const gap = Math.atan2(RW / 2 + WALL_OFF, rho);                       // angular half-width of a room
-  for (let k = 0; k < ROOM_COUNT; k++) {    const a0 = k * q + gap, a1 = (k + 1) * q - gap, n = Math.ceil((a1 - a0) * rho / 1.5), d = (a1 - a0) / n;    for (let i = 0; i < n; i++) {
-      const a = a0 + (i + .5) * d, [x, z] = polar(a, rho, 0);
-      add(vaultZ(rr, 2 * rho * Math.sin(d / 2) + .05), x, WALL_H, z, mats.vault, false, -a);
+  const gap = Math.atan2(RW / 2 + WALL_OFF, rho); // angular half-width of each room opening
+  for (let k = 0; k < ROOM_COUNT; k++) {
+    const a0 = k * q + gap;
+    const a1 = (k + 1) * q - gap;
+    const segmentCount = Math.ceil((a1 - a0) * rho / 1.5);
+    const segmentAngle = (a1 - a0) / segmentCount;
+
+    for (let i = 0; i < segmentCount; i++) {
+      const a = a0 + (i + .5) * segmentAngle;
+      const [x, z] = polar(a, rho, 0);
+      const segmentLength = 2 * rho * Math.sin(segmentAngle / 2) + .05;
+      add(vaultZ(rr, segmentLength), x, WALL_H, z, mats.vault, false, -a);
       if (i % 4 === 0) add(ribArch(rr - .1, false), x, WALL_H, z, mats.rib, false, -a);
     }
+
+    // Close both ends of this vault segment cleanly against the adjoining room walls.
     for (const a of [a0, a1]) {
       const [x, z] = polar(a, rho, 0);
       add(new THREE.CircleGeometry(rr, 24, 0, Math.PI), x, WALL_H, z, mats.vault, false, -a);
