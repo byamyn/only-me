@@ -129,6 +129,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { ColorCorrectionShader } from 'three/addons/shaders/ColorCorrectionShader.js';
 
 const $ = id => document.getElementById(id);
@@ -1186,23 +1188,8 @@ function buildMageTomb() {
 buildMageTomb();
 
 // ───────── Spirit Chamber: ancestral souls and a living spirit core ─────────
-const spiritWraiths = [];
+const spiritDemonMixers = [];
 let spiritCore = null;
-// Subtle alpha falloff for the spirit shrouds: opaque at the shoulders, dissolving below.
-function makeSpiritVeilAlphaMap() {
-  const S = 128, canvas = document.createElement('canvas');
-  canvas.width = canvas.height = S;
-  const g = canvas.getContext('2d');
-  const fade = g.createLinearGradient(0, 0, 0, S);
-  fade.addColorStop(0, 'rgba(255,255,255,1)');
-  fade.addColorStop(.58, 'rgba(255,255,255,1)');
-  fade.addColorStop(.78, 'rgba(255,255,255,.45)');
-  fade.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = fade; g.fillRect(0, 0, S, S);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.needsUpdate = true;
-  return texture;
-}
 
 // Irregular radial mist patch. Alpha reaches zero at every edge, so no rectangular
 // sheet can cover the floor markings or extend beyond the room.
@@ -1386,134 +1373,33 @@ function buildSpiritChamber() {
     water.rotation.z = Math.sin(t * .5) * .004;
   };
 
-    // Four carved wardens: pleated stone robes, hooded voids, hands and planted swords.
+    // Four Shadow Demons, one in each existing corner position.
   const wardenPositions = [[-7.7,-5.65,.48],[7.7,-5.65,-.48],[-7.7,5.65,-.48],[7.7,5.65,.48]];
-  const robeProfile = [
-    new THREE.Vector2(.42, 0), new THREE.Vector2(.5, .16), new THREE.Vector2(.46, .42),
-    new THREE.Vector2(.4, .78), new THREE.Vector2(.35, 1.18), new THREE.Vector2(.32, 1.58),
-    new THREE.Vector2(.35, 1.95), new THREE.Vector2(.42, 2.28), new THREE.Vector2(.49, 2.52)
-  ];
-  const hoodProfile = [
-    new THREE.Vector2(.42, 0), new THREE.Vector2(.46, .12), new THREE.Vector2(.44, .34),
-    new THREE.Vector2(.38, .57), new THREE.Vector2(.27, .78), new THREE.Vector2(.08, .91),
-    new THREE.Vector2(0, .94)
-  ];
-  const bladeMat = M(0x59636e, { metalness: .58, roughness: .48 });
-  for (const [x, z, rot] of wardenPositions) {
-    const warden = new THREE.Group();
-    warden.position.set(x, .72, z);
-    warden.rotation.y = rot;
-    room.add(warden);
-
-    // Square eroded footing with restrained pale chips around its upper edge.
-    boxPart(warden, wornStone, 0, .16, 0, 1.62, .32, 1.62);
-    boxPart(warden, paleStone, 0, .34, 0, 1.48, .08, 1.48);
-    const statueFrost = part(warden, new THREE.TorusGeometry(.72, .025, 5, 36), frost, 0, .37, 0, false);
-    statueFrost.rotation.x = Math.PI / 2;
-    const robe = part(warden, new THREE.LatheGeometry(robeProfile, 24), paleStone, 0, .39, 0);
-    robe.scale.set(1.08, 1, 1.08);
-
-    // Shoulder mantle and hood surround a deep, unlit face cavity.
-    const shoulders = part(warden, new THREE.SphereGeometry(.57, 18, 12), paleStone, 0, 2.62, 0);
-    shoulders.scale.set(1.34, .48, .82);
-    const hood = part(warden, new THREE.LatheGeometry(hoodProfile, 24), wornStone, 0, 2.62, 0);
-    hood.scale.set(1.08, 1.12, 1.0);
-    const voidFace = orb(warden, darkStone, 0, 2.92, .29, .31);
-    voidFace.scale.set(.9, 1.12, .34);
-    for (const ex of [-.115, .115]) {
-      const eye = orb(warden, eyeGlow, ex, 2.98, .565, .035);
-      eye.scale.set(1.2, .72, .55);
-    }
-
-    // Arms slope inward so both stone hands meet the sword pommel.
-    for (const side of [-1, 1]) {
-      const upperArm = part(warden, new THREE.CylinderGeometry(.105, .14, .78, 10), paleStone, side * .49, 2.05, .12);
-      upperArm.rotation.z = -side * .34;
-      const hand = orb(warden, paleStone, side * .18, 1.62, .53, .16);
-      hand.scale.set(.82, .9, .72);
-    }
-    // A narrow blade planted point-down into the footing; crossguard and grip remain visible.
-    const sword = part(warden, new THREE.BoxGeometry(.105, 1.22, .055), bladeMat, 0, .93, .57);
-    const point = part(warden, new THREE.ConeGeometry(.075, .25, 4), bladeMat, 0, .20, .57);
-    point.rotation.x = Math.PI;
-    boxPart(warden, iron, 0, 1.57, .57, .62, .075, .12);
-    const grip = part(warden, new THREE.CylinderGeometry(.055, .055, .28, 8), iron, 0, 1.75, .57);
-    grip.rotation.z = Math.PI / 2;
-    const pommel = orb(warden, iron, 0, 1.91, .57, .09);
-
-    // Hairline weathering marks are limited to shoulders and footing, not broad black cracks.
-    const scarMat = M(0x414a52, { roughness: 1 });
-    for (let k = 0; k < 3; k++) {
-      const scar = part(warden, new THREE.BoxGeometry(.018, .28 + k * .05, .012), scarMat,
-        -.48 + k * .17, 2.63 + (k % 2) * .08, .39, false);
-      scar.rotation.z = -.22 + k * .13;
-    }
-    const baseChip = part(warden, new THREE.BoxGeometry(.22, .025, .035), paleStone, .48, .405, .55, false);
-    baseChip.rotation.y = .3;
-  }
-
-  // Six readable shrouded figures: rounded hood, sloping shoulders and a narrowing torn tail.
-  const veilAlpha = makeSpiritVeilAlphaMap();
-  const veilMaterial = M(0xcfe6ff, {
-    alphaMap: veilAlpha, emissive: 0x234b78, emissiveIntensity: .16,
-    transparent: true, opacity: .45, roughness: .82, depthWrite: false,
-    side: THREE.DoubleSide
-  });
-  const faceVoidMat = M(0x050b16, { roughness: 1, side: THREE.DoubleSide });
-  const wraithEyeMat = M(0x8bcaff, { emissive: 0x4a9eff, emissiveIntensity: .48, roughness: .3 });
-  const veilProfile = [
-    new THREE.Vector2(.055, -1.52), new THREE.Vector2(.13, -1.42),
-    new THREE.Vector2(.21, -1.22), new THREE.Vector2(.29, -.98),
-    new THREE.Vector2(.36, -.72), new THREE.Vector2(.43, -.43),
-    new THREE.Vector2(.49, -.16), new THREE.Vector2(.47, .02),
-    new THREE.Vector2(.41, .18), new THREE.Vector2(.34, .30),
-    new THREE.Vector2(.31, .43), new THREE.Vector2(.38, .56),
-    new THREE.Vector2(.41, .72), new THREE.Vector2(.37, .88),
-    new THREE.Vector2(.27, 1.02), new THREE.Vector2(.14, 1.12),
-    new THREE.Vector2(0, 1.15)
-  ];
-  for (let i = 0; i < 6; i++) {
-    const ghost = new THREE.Group();
-    const angle = i * Math.PI / 3;
-    const radius = 4.15 + (i % 2) * .62;
-    const baseY = 2.32 + (i % 3) * .42;
-    ghost.position.set(Math.cos(angle) * radius, baseY, Math.sin(angle) * radius);
-    room.add(ghost);
-
-    const gownGeometry = new THREE.LatheGeometry(veilProfile, 24);
-    const pos = gownGeometry.attributes.position;
-    const hem = [];
-    for (let v = 0; v < pos.count; v++) {
-      const y = pos.getY(v);
-      if (y < -.82) hem.push({
-        index: v, y, x: pos.getX(v), z: pos.getZ(v),
-        phase: Math.atan2(pos.getZ(v), pos.getX(v)) * 2.3 + i * .9,
-        amplitude: .035 + ((v * 11) % 5) * .005
+  const demonLoader = new GLTFLoader();
+  demonLoader.load('./shadow-demon.glb', (gltf) => {
+    const idleClip = gltf.animations.find(clip => /idle/i.test(clip.name)) || gltf.animations[0];
+    for (const [x, z, rot] of wardenPositions) {
+      const demon = cloneSkeleton(gltf.scene);
+      demon.position.set(x, 0, z);
+      demon.rotation.y = rot;
+      demon.scale.setScalar(1);
+      demon.traverse((node) => {
+        if (node.isMesh) {
+          node.castShadow = true;
+          node.receiveShadow = true;
+          if (node.material) node.material.side = THREE.FrontSide;
+        }
       });
-    }
-    const gown = part(ghost, gownGeometry, veilMaterial, 0, 0, 0, false);
-    gown.onBeforeRender = () => {
-      const t = performance.now() * .001;
-      for (const v of hem) {
-        const wave = Math.sin(t * .62 + v.phase) * v.amplitude;
-        const flare = 1 + Math.sin(t * .48 + v.phase) * .025;
-        pos.setY(v.index, v.y + wave);
-        pos.setX(v.index, v.x * flare);
-        pos.setZ(v.index, v.z * flare);
+      room.add(demon);
+      if (idleClip) {
+        const mixer = new THREE.AnimationMixer(demon);
+        mixer.clipAction(idleClip).play();
+        spiritDemonMixers.push(mixer);
       }
-      pos.needsUpdate = true;
-      gownGeometry.computeVertexNormals();
-    };
-
-    // The hood opens onto a dark face cavity with two dim blue points.
-    const face = part(ghost, new THREE.SphereGeometry(.245, 12, 9), faceVoidMat, 0, .78, -.245, false);
-    face.scale.set(.9, .88, .52);
-    for (const ex of [-.092, .092]) {
-      const eye = part(ghost, new THREE.SphereGeometry(.022, 8, 6), wraithEyeMat, ex, .82, -.455, false);
-      eye.scale.set(1.15, .8, .55);
     }
-    spiritWraiths.push({ group: ghost, angle, radius, phase: i * 1.7, baseY, veil: gown });
-  }
+  }, undefined, (error) => {
+    console.error('Failed to load Shadow Demon model:', error);
+  });
 
   // Six wall-mounted iron bowls, crossed blue flame sheets, and soot above each bowl.
   const flameTexture = makeSpiritFlameTexture();
@@ -3063,17 +2949,7 @@ function animate() {
   }
   if (timeTemplePendulum) timeTemplePendulum.rotation.z = Math.sin(t * .72) * .22;
   if (spiritCore) { spiritCore.rotation.y = t * .32; spiritCore.rotation.z = Math.sin(t * .7) * .08; spiritCore.position.y = 3.15 + Math.sin(t * 1.15) * .16; }
-  for (const spirit of spiritWraiths) {
-    const a = spirit.angle + t * (spirit.mote ? .16 : .22);
-    const radius = spirit.radius + (spirit.mote ? Math.sin(t * 1.3 + spirit.phase) * .16 : 0);
-    if (spirit.group) {
-      spirit.group.position.set(Math.cos(a) * radius, spirit.baseY + Math.sin(t * 1.7 + spirit.phase) * .34, Math.sin(a) * radius);
-      spirit.group.rotation.y = -a + Math.PI / 2;
-      spirit.group.rotation.z = Math.sin(t * 1.1 + spirit.phase) * .07;
-    } else if (spirit.mote) {
-      spirit.mote.position.set(Math.cos(a) * radius, spirit.baseY + Math.sin(t * 2.1 + spirit.phase) * .38, Math.sin(a) * radius);
-    }
-  }
+  for (const mixer of spiritDemonMixers) mixer.update(dt);
   if (clockTowerPendulum) clockTowerPendulum.rotation.z = Math.sin(t * .82) * .2;
   if (clockTowerHands.length === 2) { clockTowerHands[0].rotation.z = -.55 + Math.sin(t * .025) * .08; clockTowerHands[1].rotation.z = .72 - t * .035; }
 
