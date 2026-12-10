@@ -1948,6 +1948,47 @@ const councilDust = new THREE.Points(councilDustGeometry, councilDustMaterial);
 councilDust.frustumCulled = false;
 scene.add(councilDust);
 
+// Tiny embers and translucent smoke wisps rise from the council-table candles.
+const emberBases = [];
+const emberPositions = new Float32Array(24 * 3);
+for (let i = 0; i < 24; i++) {
+  const candle = [[-1.95, 1.35], [-2.2, .85], [2.18, .88]][i % 3];
+  const phase = dustRandom() * 1.4, angle = dustRandom() * Math.PI * 2;
+  emberBases.push({ x: candle[0], z: candle[1], phase, angle });
+  emberPositions[i * 3] = candle[0];
+  emberPositions[i * 3 + 1] = DAIS_TOP + 2.12;
+  emberPositions[i * 3 + 2] = candle[1];
+}
+const emberGeometry = new THREE.BufferGeometry();
+emberGeometry.setAttribute('position', new THREE.BufferAttribute(emberPositions, 3));
+const emberMaterial = new THREE.PointsMaterial({
+  color: 0xffa34e, size: coarse ? .025 : .034, transparent: true,
+  opacity: .62, depthWrite: false, blending: THREE.AdditiveBlending
+});
+const councilEmbers = new THREE.Points(emberGeometry, emberMaterial);
+councilEmbers.frustumCulled = false;
+scene.add(councilEmbers);
+
+const [smokeCanvas, smokeCtx] = makeCanvas(64);
+const smokeGradient = smokeCtx.createRadialGradient(32, 32, 2, 32, 32, 31);
+smokeGradient.addColorStop(0, 'rgba(190,184,174,.28)');
+smokeGradient.addColorStop(.38, 'rgba(150,145,140,.12)');
+smokeGradient.addColorStop(1, 'rgba(120,116,110,0)');
+smokeCtx.fillStyle = smokeGradient;
+smokeCtx.fillRect(0, 0, 64, 64);
+const smokeTexture = canvasTexture(smokeCanvas);
+const councilSmoke = [];
+for (const [x, z] of [[-1.95, 1.35], [-2.2, .85], [2.18, .88]]) {
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: smokeTexture, color: 0xd5d0c7, transparent: true,
+    opacity: .12, depthWrite: false, blending: THREE.NormalBlending
+  }));
+  sprite.position.set(x, DAIS_TOP + 2.3, z);
+  sprite.scale.set(.16, .28, 1);
+  scene.add(sprite);
+  councilSmoke.push({ sprite, x, z, phase: dustRandom() * Math.PI * 2 });
+}
+
 // ───────── Player: apprentice mage (faces -Z at rotation 0) ─────────
 const player = new THREE.Group();
 player.position.set(0, DAIS_TOP, 5.25); // spawn clear of the central council table
@@ -2231,6 +2272,20 @@ let minimapElapsed = 0;
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), .04), t = clock.elapsedTime, p = player.position;
+  const emberAttribute = emberGeometry.attributes.position;
+  for (let i = 0; i < emberBases.length; i++) {
+    const e = emberBases[i], j = i * 3, rise = (t * .42 + e.phase) % .78;
+    emberAttribute.array[j] = e.x + Math.cos(t * 5 + e.phase) * .055;
+    emberAttribute.array[j + 1] = DAIS_TOP + 2.12 + rise;
+    emberAttribute.array[j + 2] = e.z + Math.sin(t * 4 + e.phase) * .055;
+  }
+  emberAttribute.needsUpdate = true;
+  for (const smoke of councilSmoke) {
+    const drift = (t * .18 + smoke.phase) % 1;
+    smoke.sprite.position.set(smoke.x + Math.sin(t * .7 + smoke.phase) * .08, DAIS_TOP + 2.28 + drift * .62, smoke.z + Math.cos(t * .55 + smoke.phase) * .06);
+    smoke.sprite.scale.set(.14 + drift * .22, .24 + drift * .38, 1);
+    smoke.sprite.material.opacity = .13 * (1 - drift);
+  }
   const dustAttribute = councilDustGeometry.attributes.position;
   for (let i = 0; i < councilDustCount; i++) {
     const d = councilDustBase[i], j = i * 3;
