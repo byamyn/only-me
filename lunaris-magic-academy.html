@@ -1042,6 +1042,143 @@ function buildWorldsObservatory() {
 }
 buildWorldsObservatory();
 
+// ───────── Alchemy Hall: a working scholar's laboratory ─────────
+function buildAlchemyHall() {
+  const phi = 4 * ROOM_STEP;
+  const [cx, cz] = polar(phi, RC, 0);
+  const room = new THREE.Group();
+  room.position.set(cx, 0, cz);
+  room.rotation.y = -phi;
+  scene.add(room);
+
+  const bronze = M(0x987044, { metalness: .72, roughness: .32 });
+  const copper = M(0x75452e, { metalness: .68, roughness: .38 });
+  const brass = M(0xc9a15d, { metalness: .7, roughness: .28 });
+  const darkMetal = M(0x292b2b, { metalness: .62, roughness: .42 });
+  const darkWood = M(0x302016, { roughness: .68 });
+  const glass = M(0x8ac9c4, { transparent: true, opacity: .34, roughness: .12, metalness: .08 });
+  const emerald = M(0x35b77c, { emissive: 0x087b48, emissiveIntensity: .8, roughness: .22 });
+  const azure = M(0x4b9ed0, { emissive: 0x145b9b, emissiveIntensity: .7, roughness: .2 });
+  const amber = M(0xd58a35, { emissive: 0x8c4210, emissiveIntensity: .55, roughness: .25 });
+
+  const part = (parent, geometry, material, x, y, z, cast = true) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = cast;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  };
+  const cyl = (parent, material, x, y, z, top, bottom, h, seg = 24) =>
+    part(parent, new THREE.CylinderGeometry(top, bottom, h, seg), material, x, y, z);
+  const orb = (parent, material, x, y, z, radius) =>
+    part(parent, new THREE.SphereGeometry(radius, 20, 14), material, x, y, z);
+
+  // Central stone workbench with a broad, uncluttered working surface.
+  part(room, new THREE.BoxGeometry(4.8, .42, 3.05), darkWood, 0, 1.18, 0);
+  part(room, new THREE.BoxGeometry(4.55, .13, 2.82), mats.stone, 0, 1.43, 0);
+  for (const x of [-1.85, 1.85]) for (const z of [-1.05, 1.05]) {
+    part(room, new THREE.BoxGeometry(.34, 1.05, .34), darkMetal, x, .55, z);
+    part(room, new THREE.BoxGeometry(.48, .12, .48), bronze, x, .12, z);
+  }
+  // Brass inlaid work circles and a restrained academy crest.
+  for (const x of [-1.35, 1.35]) {
+    const ring = part(room, new THREE.TorusGeometry(.48, .025, 6, 40), brass, x, 1.51, 0, false);
+    ring.rotation.x = Math.PI / 2;
+    cyl(room, darkMetal, x, 1.52, 0, .24, .24, .025, 24);
+  }
+
+  // Three cauldrons: distinct sizes, heavy feet and visible alchemical contents.
+  function cauldron(x, z, scale, liquid) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.scale.setScalar(scale);
+    room.add(g);
+    cyl(g, darkMetal, 0, .22, 0, .72, .58, .48, 28);
+    cyl(g, copper, 0, .48, 0, .75, .7, .12, 28);
+    const bowl = part(g, new THREE.SphereGeometry(.68, 28, 18, 0, Math.PI * 2, 0, Math.PI * .55), darkMetal, 0, .49, 0);
+    bowl.scale.y = .82;
+    cyl(g, liquid, 0, .72, 0, .48, .48, .035, 28);
+    for (let i = 0; i < 3; i++) {
+      const a = i * Math.PI * 2 / 3;
+      part(g, new THREE.BoxGeometry(.13, .46, .13), bronze, Math.cos(a) * .48, -.03, Math.sin(a) * .48);
+    }
+    for (let i = 0; i < 3; i++) {
+      const a = i * Math.PI * 2 / 3;
+      const handle = part(g, new THREE.TorusGeometry(.19, .045, 6, 20), brass, Math.cos(a) * .7, .56, Math.sin(a) * .7, false);
+      handle.rotation.y = a;
+    }
+  }
+  cauldron(-3.25, -4.1, .92, emerald);
+  cauldron(3.15, 4.0, 1.08, azure);
+  cauldron(3.5, -4.0, .72, amber);
+
+  // A tall copper distillation rig against the outer wall.
+  cyl(room, darkMetal, 6.9, .18, 0, 1.05, 1.18, .3, 32);
+  cyl(room, copper, 6.9, .43, 0, .82, .82, .18, 32);
+  cyl(room, glass, 6.9, 1.75, 0, .48, .62, 2.45, 24);
+  cyl(room, brass, 6.9, 3.02, 0, .56, .56, .16, 24);
+  orb(room, emerald, 6.9, 3.18, 0, .42);
+  const neck = part(room, new THREE.CylinderGeometry(.16, .24, 1.5, 20), glass, 6.9, 4.12, 0);
+  neck.rotation.z = -.18;
+  const cap = part(room, new THREE.SphereGeometry(.28, 18, 12), brass, 6.76, 4.86, 0);
+  cap.scale.set(1, .55, 1);
+  // Side arm and receiving flask.
+  const arm = part(room, new THREE.CylinderGeometry(.095, .095, 2.25, 14), glass, 5.95, 4.02, 0);
+  arm.rotation.z = Math.PI / 2 - .2;
+  orb(room, azure, 5.05, 3.75, 0, .36);
+  cyl(room, brass, 5.05, 3.35, 0, .19, .24, .18, 18);
+
+  // Two auxiliary workstations, kept along the side walls to preserve the central walking route.
+  function sideBench(z, liquid) {
+    part(room, new THREE.BoxGeometry(5.3, .28, 1.15), darkWood, -1.2, 1.12, z);
+    for (const x of [-3.35, .95]) part(room, new THREE.BoxGeometry(.22, 1.05, .22), bronze, x, .52, z);
+    for (let i = 0; i < 4; i++) {
+      const x = -3.05 + i * 1.15;
+      cyl(room, glass, x, 1.62, z, .22, .28, .72, 16);
+      cyl(room, liquid, x, 1.43, z, .18, .18, .035, 16);
+      cyl(room, brass, x, 2.02, z, .12, .12, .1, 16);
+    }
+  }
+  sideBench(-10.15, emerald);
+  sideBench(10.15, azure);
+
+  // Wall shelving with ingredient jars, herbs and mineral samples.
+  for (const z of [-10.7, 10.7]) {
+    for (const y of [2.25, 4.35]) {
+      part(room, new THREE.BoxGeometry(1.15, .16, 4.8), darkWood, 5.35, y, z);
+      for (let i = 0; i < 5; i++) {
+        const x = 3.55 + i * .88;
+        cyl(room, glass, x, y + .48, z, .22, .25, .78, 14);
+        cyl(room, [emerald, azure, amber, glass, emerald][i], x, y + .22, z, .17, .17, .035, 14);
+        cyl(room, brass, x, y + .91, z, .14, .14, .1, 14);
+      }
+    }
+  }
+
+  // Mortar and pestle, balance scales and a few labelled-looking mineral specimens.
+  for (const [x, z] of [[-5.3, 0], [1.2, -7.1], [-1.2, 7.1]]) {
+    cyl(room, mats.stone, x, .22, z, .42, .48, .36, 20);
+    cyl(room, darkMetal, x, .43, z, .32, .32, .08, 20);
+    const pestle = part(room, new THREE.CylinderGeometry(.09, .14, .62, 14), brass, x + .12, .72, z);
+    pestle.rotation.z = -.45;
+    orb(room, emerald, x - .18, .53, z, .11);
+  }
+  // A hanging brass balance scale near the ingredient shelves.
+  cyl(room, bronze, 4.9, 5.65, 10.8, .12, .16, 1.2, 16);
+  part(room, new THREE.BoxGeometry(2.25, .09, .09), brass, 4.9, 6.22, 10.8);
+  for (const dx of [-.78, .78]) {
+    const chain = part(room, new THREE.CylinderGeometry(.025, .025, .72, 8), darkMetal, 4.9 + dx, 5.83, 10.8);
+    const pan = part(room, new THREE.CylinderGeometry(.38, .3, .09, 24), copper, 4.9 + dx, 5.43, 10.8);
+  }
+
+  // Solid collision for the central bench and large apparatus; decorative jars remain non-blocking.
+  col(cx, cz, 5.0, 3.25, -phi);
+  const [ax, az] = polar(phi, RC + 6.9, 0);
+  col(ax, az, 1.45, 1.65, -phi);
+}
+buildAlchemyHall();
+
 // ───────── Central council table ─────────
 // A single, non-interactive prop: dark oak top, restrained bronze inlay and a carved stone pedestal.
 function makeCouncilTableTopTexture() {
