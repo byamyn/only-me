@@ -1,0 +1,23 @@
+{
+  "id": "./",
+  "name": "Lunaris — أكاديمية السحر",
+  "short_name": "Lunaris",
+  "description": "استكشف أكاديمية السحر في تجربة ثلاثية الأبعاد.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#090817",
+  "theme_color": "#090817",
+  "icons": [
+    {
+      "src": "./lunaris-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
