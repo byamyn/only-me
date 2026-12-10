@@ -369,41 +369,6 @@ function makeAshlarTexture() {
   return canvasTexture(c, { repeat: [1, 1], aniso: 4 });
 }
 
-// Top of the dais: slab ring + dark inner disc (colour map) and glowing runes (emissive map), drawn in metres (~53 px/m on desktop).
-function makeDaisTextures() {
-  const S = coarse ? 512 : 1024, k = S / 2 / DAIS_R, mk = () => { const [c, g] = makeCanvas(S); g.translate(S / 2, S / 2); g.scale(k, k); return [c, g]; };
-  const [cb, b] = mk(), [cg, g] = mk();
-  const rnd = seededRandom(5);
-  b.fillStyle = '#5a4a3a'; b.beginPath(); b.arc(0, 0, DAIS_R, 0, Math.PI * 2); b.fill();
-  for (let i = 0; i < 120; i++) {                                // weathering
-    const a = rnd() * 6.283, d = Math.sqrt(rnd()) * DAIS_R, x = Math.cos(a) * d, y = Math.sin(a) * d, r = .4 + rnd() * 1.1, moss = rnd() > .55;
-    const gr = b.createRadialGradient(x, y, 0, x, y, r);
-    gr.addColorStop(0, moss ? 'rgba(40,28,18,.22)' : 'rgba(25,27,24,.2)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    b.fillStyle = gr; b.fillRect(x - r, y - r, r * 2, r * 2);
-  }
-  b.fillStyle = '#3a2f25'; b.beginPath(); b.arc(0, 0, 6, 0, Math.PI * 2); b.fill();   // dark inner disc
-  b.strokeStyle = 'rgba(15,17,14,.75)'; b.lineWidth = .06;
-  for (const r of [6, 7.8, 9.58]) { b.beginPath(); b.arc(0, 0, r, 0, Math.PI * 2); b.stroke(); }
-  for (const [r0, r1, n, off] of [[7.8, 9.6, 24, 0], [6, 7.8, 16, .5]]) for (let i = 0; i < n; i++) {
-    const a = (i + off) * Math.PI * 2 / n; b.beginPath(); b.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); b.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); b.stroke();
-  }
-  b.strokeStyle = 'rgba(190,160,90,.55)'; b.lineWidth = .05; b.beginPath(); b.arc(0, 0, 5.9, 0, Math.PI * 2); b.stroke();
-
-  g.fillStyle = '#000'; g.fillRect(-DAIS_R, -DAIS_R, DAIS_R * 2, DAIS_R * 2);
-  g.strokeStyle = '#d6f26c'; g.shadowColor = '#7dffa0'; g.shadowBlur = 14; g.lineCap = 'round'; g.lineJoin = 'round';
-  const ring = (r, w) => { g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke(); };
-  const tri = (r, rot, w) => { g.lineWidth = w; g.beginPath(); for (let i = 0; i <= 3; i++) { const a = rot + i * Math.PI * 2 / 3; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } g.stroke(); };
-  ring(5.5, .1); ring(5.1, .04); ring(3.3, .07); ring(.35, .09);
-  tri(4.9, -Math.PI / 2, .1); tri(2.4, Math.PI / 2, .07);
-  g.lineWidth = .05;
-  for (let i = 0; i < 36; i++) {                                 // rune ticks between the two outer rings
-    const a = i * Math.PI / 18, c = Math.cos(a), s2 = Math.sin(a), l = .12 + (i * 7 % 5) * .05;
-    g.beginPath(); g.moveTo(c * 5.15, s2 * 5.15); g.lineTo(c * 5.45, s2 * 5.45); g.stroke();
-    g.beginPath(); g.moveTo(c * 5.3 - s2 * l, s2 * 5.3 + c * l); g.lineTo(c * 5.3 + s2 * l, s2 * 5.3 - c * l); g.stroke();
-  }
-  return [canvasTexture(cb, { aniso: 8 }), canvasTexture(cg, { aniso: 8 })];
-}
-
 // Pillar: square plinth, tapered shaft with iron bands, square capital + slab.
 function pillar(x, z, y0, h, r) {
   const w = r * 2.5;
@@ -417,9 +382,7 @@ function pillar(x, z, y0, h, r) {
 
 function buildDais() {
   for (const [r, h] of DAIS) cyl(0, h / 2, 0, r, r, h, mats.stone, 48);
-  const [base, glow] = makeDaisTextures();
-  mats.rune = M(0xffffff, { map: base, emissive: 0xffffff, emissiveMap: glow, emissiveIntensity: 1.5, roughness: .85 });
-  const top = new THREE.Mesh(new THREE.CircleGeometry(DAIS_R, 64).rotateX(-Math.PI / 2), mats.rune);
+  const top = new THREE.Mesh(new THREE.CircleGeometry(DAIS_R, 64).rotateX(-Math.PI / 2), mats.stone);
   top.position.y = DAIS_TOP + .008; top.receiveShadow = true; top.updateMatrix(); top.matrixAutoUpdate = false; scene.add(top);
 }
 
@@ -1019,7 +982,6 @@ function animate() {
   }
 
   // ambient animation + shadow frustum follows the player
-  mats.rune.emissiveIntensity = 1.4 + Math.sin(t * 1.6) * .35;
   warm.intensity = 150 + Math.sin(t * 7) * 6 + Math.sin(t * 13) * 4;     // candle flicker
   candleGlow.intensity = 42 + Math.sin(t * 9) * 2 + Math.sin(t * 17) * 1.5;
   candleGlow.position.set(p.x, p.y + 2.6, p.z);
